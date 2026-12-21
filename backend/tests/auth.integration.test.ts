@@ -28,9 +28,10 @@ function loginBody(account: Account) {
   return { organization, email, password };
 }
 
-async function login(account: Account, existingCookie?: string): Promise<Login> {
+async function login(account: Account, existingCookie?: string, origin?: string): Promise<Login> {
   const req = request(app).post('/api/auth/login');
   if (existingCookie) req.set('Cookie', existingCookie);
+  if (origin) req.set('Origin', origin);
   const response = await req.send(loginBody(account)).expect(200);
 
   const headers = response.headers['set-cookie'];
@@ -127,6 +128,13 @@ describe('Authentication', () => {
     await request(app).post('/api/auth/logout').set('Origin', 'https://example.invalid')
       .set('Cookie', sessions.designer.cookie).expect(403);
     await request(app).get('/api/auth/me').set('Cookie', sessions.designer.cookie).expect(200);
+  });
+
+  it('accepts both local development browser hosts', async () => {
+    for (const origin of ['http://127.0.0.1:5173', 'http://localhost:5173']) {
+      const session = await login('designer', undefined, origin);
+      await request(app).post('/api/auth/logout').set('Origin', origin).set('Cookie', session.cookie).expect(204);
+    }
   });
 });
 

@@ -42,15 +42,23 @@ The seed command creates or updates the four fictional accounts and their two or
 | Alpha | marketing@alpha.example | Marketing | `SEED_ALPHA_MARKETING_PASSWORD` |
 | Beta | reviewer@beta.example | Reviewer | `SEED_BETA_REVIEWER_PASSWORD` |
 
-The exact sample TXT documents are in `samples/` and are ready for the document-upload phase.
+The exact sample TXT documents are in `samples/`. The equivalent `alpha-cedar-heights-v2.pdf` is an additional text-based PDF fixture for testing mixed-format uploads.
 
 ## Authentication and access control
 
 Sign in using the organisation slug (`alpha` or `beta`), an account email from the table above, and the corresponding local password. The application creates an eight-hour session, storing a hash of the random session token in PostgreSQL and sending the token in an HttpOnly, SameSite cookie. Signing out revokes the session. In production, the cookie is marked Secure and the application must be served over HTTPS.
 
-`APP_ORIGIN` in `backend/.env` identifies the application's trusted origin (defaults to `http://127.0.0.1:5173`). Set it to the deployed HTTPS origin for production.
+`APP_ORIGIN` in `backend/.env` identifies the application's trusted origin (defaults to `http://127.0.0.1:5173`). Local development also accepts `http://localhost:5173` when using the default local origin; production requires the configured deployed HTTPS origin.
 
 Backend project requests derive the organisation and role from the session. An unknown or cross-organisation project ID returns 404. A user who belongs to the project organisation but lacks a required permission receives 403. The frontend uses the account's permissions to display the relevant project panels.
+
+## Document uploads and version history
+
+Log in as the Alpha Designer, open Cedar Heights and select a TXT or text-based PDF file to upload. Limit each upload to 5 MB, UTF-8 text for TXT, and 100 pages for PDFs, with up to 200,000 extracted characters. Image-only, encrypted, unreadable and empty documents return validation errors.
+
+Successful uploads keep the original bytes and extracted text. The server assigns the next project version number in a transaction that locks the project record. Designers and reviewers can inspect extracted text and download the original for any version belonging to their organisation.
+
+The document integration tests use a disposable project, exercise concurrent uploads and verify that original document bytes match the downloads. They clean up the project and test sessions afterward.
 
 ## Verify
 
@@ -69,4 +77,4 @@ The integration tests require the local database to be running, migrated and see
 
 ## Project status
 
-Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Document uploads, AI comparisons, approval decisions, alerts and cloud deployment follow in later phases.
+Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Phase 4 adds TXT/PDF uploads, original content and version history. AI comparisons, approval decisions, alerts and cloud deployment follow in later phases.

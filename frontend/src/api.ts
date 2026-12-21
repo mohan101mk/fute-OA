@@ -24,9 +24,12 @@ export type DocumentVersionSummary = {
   id: string;
   versionNumber: number;
   fileName: string;
+  mimeType: 'text/plain' | 'application/pdf';
   createdAt: string;
   uploadedBy: { name: string };
 };
+
+export type DocumentVersion = DocumentVersionSummary & { extractedText: string };
 
 export type PendingChangeSummary = {
   id: string;

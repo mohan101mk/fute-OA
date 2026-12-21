@@ -1,9 +1,11 @@
 import express, { type ErrorRequestHandler } from 'express';
 import cookieParser from 'cookie-parser';
+import multer from 'multer';
 import { prisma } from './db/client.js';
 import { requireTrustedOrigin } from './auth/trusted-origin.js';
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
+import { DocumentInputError } from './documents/document-text.js';
 
 const app = express();
 
@@ -38,6 +40,16 @@ app.use('/api', (_request, response) => {
 
 const handleError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) return next(error);
+
+  if (error instanceof DocumentInputError) {
+    response.status(error.status).json({ error: error.message });
+    return;
+  }
+  if (error instanceof multer.MulterError) {
+    const tooLarge = error.code === 'LIMIT_FILE_SIZE';
+    response.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'The file exceeds the 5 MB upload limit.' : 'Upload one TXT or PDF file at a time.' });
+    return;
+  }
 
   if (error.type === 'entity.parse.failed') {
     response.status(400).json({ error: 'Invalid JSON request.' });

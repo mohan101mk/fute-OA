@@ -1,5 +1,33 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --color-ivory: #f6f3ee;
+  --color-paper: #fffdf9;
+  --color-ink: #24201e;
+  --color-muted: #625a54;
+  --color-rule: #d9d0c6;
+  --color-crimson: #861f32;
+  --color-crimson-dark: #631526;
+  --color-rosewash: #f7e9e9;
+}
+
+@layer base {
+  body { @apply bg-ivory text-ink antialiased; }
+  ::selection { color: #fffdf9; background: #861f32; }
+  :focus-visible { outline: 2px solid #861f32; outline-offset: 3px; }
+  button:not(:disabled), a { cursor: pointer; }
+}
+
+@layer components {
+  .button-primary {
+    @apply inline-flex items-center justify-center rounded-md bg-crimson px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-crimson-dark disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .button-secondary {
+    @apply inline-flex items-center justify-center rounded-md border border-rule bg-paper px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-crimson hover:text-crimson disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .field-input {
+    @apply w-full rounded-md border border-rule bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-crimson focus:ring-2 focus:ring-crimson/15;
+  }
 }

@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --no-file-parallelism",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
@@ -22,11 +22,14 @@
     "dotenv": "17.4.2",
     "express": "5.2.1",
     "express-rate-limit": "8.5.2",
+    "multer": "2.2.0",
+    "pdfjs-dist": "5.3.31",
     "zod": "4.3.6"
   },
   "devDependencies": {
     "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",
+    "@types/multer": "2.2.0",
     "@types/node": "24.12.4",
     "@types/supertest": "6.0.3",
     "prisma": "6.19.0",

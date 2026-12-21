@@ -1,10 +1,14 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { z } from 'zod';
 import { prisma } from '../db/client.js';
 import { requirePermission, requireSession, signedInUser } from '../auth/session.js';
+import { MAX_DOCUMENT_BYTES } from '../documents/document-text.js';
+import { downloadDocumentVersion, listDocumentVersions, uploadDocumentVersion, viewDocumentVersion } from '../documents/document-versions.js';
 
 const router = Router();
 router.use(requireSession);
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1, fields: 0, parts: 2 } });
 
 const projectSelect = { id: true, name: true, description: true, createdAt: true } as const;
 
@@ -47,12 +51,46 @@ router.get('/:projectId', (_request, response) => {
 router.get('/:projectId/versions', requirePermission('view_documents'), async (request, response) => {
   const { organizationId } = signedInUser(request);
   const projectId: string = response.locals.project.id;
-  const versions = await prisma.documentVersion.findMany({
-    where: { organizationId, projectId },
-    select: { id: true, versionNumber: true, fileName: true, createdAt: true, uploadedBy: { select: { name: true } } },
-    orderBy: { versionNumber: 'desc' },
-  });
+  const versions = await listDocumentVersions({ organizationId, projectId });
   response.json({ versions });
+});
+
+router.post('/:projectId/versions', requirePermission('upload_documents'), upload.single('file'), async (request, response) => {
+  const { organizationId, id: uploadedById } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  if (!request.file) {
+    response.status(400).json({ error: 'Choose a TXT or PDF file to upload.' });
+    return;
+  }
+  const version = await uploadDocumentVersion({ organizationId, projectId }, uploadedById, request.file);
+  response.status(201).json({ version });
+});
+
+router.get('/:projectId/versions/:versionId', requirePermission('view_documents'), async (request, response) => {
+  const { organizationId } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  const id = z.uuid().safeParse(request.params.versionId);
+  const version = id.success ? await viewDocumentVersion({ organizationId, projectId }, id.data) : null;
+  if (!version) {
+    response.status(404).json({ error: 'Document version not found.' });
+    return;
+  }
+  response.json({ version });
+});
+
+router.get('/:projectId/versions/:versionId/download', requirePermission('view_documents'), async (request, response) => {
+  const { organizationId } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  const id = z.uuid().safeParse(request.params.versionId);
+  const version = id.success ? await downloadDocumentVersion({ organizationId, projectId }, id.data) : null;
+  if (!version) {
+    response.status(404).json({ error: 'Document version not found.' });
+    return;
+  }
+  response.attachment(version.fileName);
+  response.type(version.mimeType);
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.send(Buffer.from(version.fileContent));
 });
 
 router.get('/:projectId/review-queue', requirePermission('review_changes'), async (request, response) => {
