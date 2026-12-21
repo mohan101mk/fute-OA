@@ -211,11 +211,11 @@ describe('AI comparisons', () => {
   it('uses OpenAI when selected and returns the same validated change structure', async () => {
     vi.stubEnv('AI_PROVIDER', 'openai');
     vi.stubEnv('OPENAI_API_KEY', 'openai-test-key');
-    vi.stubEnv('OPENAI_MODEL', 'gpt-4o-mini');
+    vi.stubEnv('OPENAI_MODEL', undefined);
     const provider = mockProvider();
     const pair = await uploadPair();
     const response = await request(app).post(comparisonPath()).set('Cookie', designer).send(pair).expect(200);
-    expect(response.body.comparison).toMatchObject({ status: 'COMPLETED', provider: 'OPENAI', model: 'gpt-4o-mini' });
+    expect(response.body.comparison).toMatchObject({ status: 'COMPLETED', provider: 'OPENAI', model: 'gpt-6-luna' });
     expect(response.body.comparison.changes).toHaveLength(3);
     expect(String(provider.mock.calls[0][0])).toContain('https://api.openai.com/v1/chat/completions');
   });

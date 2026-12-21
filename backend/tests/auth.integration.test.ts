@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import { prisma } from '../src/db/client.js';
@@ -128,6 +128,23 @@ describe('Authentication', () => {
     await request(app).post('/api/auth/logout').set('Origin', 'https://example.invalid')
       .set('Cookie', sessions.designer.cookie).expect(403);
     await request(app).get('/api/auth/me').set('Cookie', sessions.designer.cookie).expect(200);
+  });
+
+  it('uses the deployed HTTPS origin and secure session cookies on Render', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('APP_ORIGIN', undefined);
+    vi.stubEnv('RENDER_EXTERNAL_URL', 'https://project-change-desk.onrender.com');
+    try {
+      const origin = 'https://project-change-desk.onrender.com';
+      const session = await login('designer', undefined, origin);
+      expect(session.cookieHeader).toContain('Secure');
+      await request(app).post('/api/auth/logout').set('Origin', 'http://localhost:5173')
+        .set('Cookie', session.cookie).expect(403);
+      await request(app).post('/api/auth/logout').set('Origin', origin)
+        .set('Cookie', session.cookie).expect(204);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('accepts both local development browser hosts', async () => {

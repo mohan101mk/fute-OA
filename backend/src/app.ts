@@ -1,4 +1,6 @@
 import express, { type ErrorRequestHandler } from 'express';
+import { fileURLToPath } from 'node:url';
+import { join, extname } from 'node:path';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
 import { prisma } from './db/client.js';
@@ -12,6 +14,7 @@ import { ReviewInputError } from './reviews/changes.js';
 const app = express();
 
 app.disable('x-powered-by');
+if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
 app.use(cookieParser());
 app.use('/api', (_request, response, next) => {
@@ -39,6 +42,16 @@ app.use('/api/projects', projectRoutes);
 app.use('/api', (_request, response) => {
   response.status(404).json({ error: 'Endpoint not found.' });
 });
+
+if (process.env.NODE_ENV === 'production') {
+  const frontend = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
+  app.use(express.static(frontend));
+  app.get('/{*path}', (request, response, next) => {
+    if (extname(request.path) || !request.accepts('html')) return next();
+    response.setHeader('Cache-Control', 'no-cache');
+    response.sendFile(join(frontend, 'index.html'));
+  });
+}
 
 const handleError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) return next(error);

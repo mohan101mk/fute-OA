@@ -62,7 +62,7 @@ The document integration tests use a disposable project, exercise concurrent upl
 
 ## AI comparison
 
-Set `AI_PROVIDER=groq` and `GROQ_API_KEY` in `backend/.env` for Groq testing. The default Groq model is `openai/gpt-oss-120b`. To use OpenAI directly, set `AI_PROVIDER=openai`, `OPENAI_API_KEY` and a supported `OPENAI_MODEL` (default `gpt-4o-mini`). Restart the development server after editing the environment. The SDK selects the corresponding API endpoint and requires only the selected provider's key.
+Set `AI_PROVIDER=groq` and `GROQ_API_KEY` in `backend/.env` for Groq testing. The default Groq model is `openai/gpt-oss-120b`. To use OpenAI directly, set `AI_PROVIDER=openai`, `OPENAI_API_KEY` and a supported `OPENAI_MODEL` (default `gpt-6-luna`). Restart the development server after editing the environment. The SDK selects the corresponding API endpoint and requires only the selected provider's key.
 
 As a designer, upload two document versions, select the original and newer revisions under AI comparison, and choose **Compare versions**. Both providers receive the same structured-output prompt and schema. Before storing a change, the backend validates its shape and confirms the quoted passages and values against the corresponding original documents. Departmental impacts and actions are identified as inferred when appropriate. They remain pending human review.
 
@@ -93,6 +93,85 @@ The backend build can also be run using `npm run start --workspace backend`.
 
 The integration tests require the local database to be running, migrated and seeded. They exercise the actual Express routes and PostgreSQL sessions and clean up the sessions created by the tests.
 
+## Architecture
+
+The same React frontend, Express API and PostgreSQL database serve Alpha and Beta. A public HTTPS URL serves the built frontend and API together; all application data routes require a session.
+
+```mermaid
+flowchart LR
+    A["Alpha users"] --> UI["React workspace"]
+    B["Beta users"] --> UI
+    UI -->|"Same-origin HTTP + session cookie"| API["Express API · authentication, roles, tenant scope"]
+    API --> DOC["Document uploads and version history"]
+    API --> COMP["AI comparison and evidence validation"]
+    API --> REV["Review, approval and department alerts"]
+    DOC --> DB[("PostgreSQL")]
+    COMP --> DB
+    REV --> DB
+    API --> DB
+    COMP -->|"Structured JSON"| AI["Groq or OpenAI"]
+```
+
+The database relationship structure is below. Tenant-owned records carry `organizationId` and use composite foreign keys so cross-tenant relationships cannot be created accidentally. The application also verifies tenant membership for every project endpoint.
+
+```mermaid
+erDiagram
+    Organization ||--o{ User : has
+    Organization ||--o{ Project : owns
+    User ||--o{ Session : signs_in
+    Project ||--o{ DocumentVersion : contains
+    User ||--o{ DocumentVersion : uploads
+    Project ||--o{ Comparison : compares
+    DocumentVersion ||--o{ Comparison : original
+    DocumentVersion ||--o{ Comparison : revised
+    Comparison ||--o{ Change : detects
+    Change ||--o| ReviewDecision : receives
+    User ||--o{ ReviewDecision : records
+    Change ||--o{ Alert : triggers
+```
+
+## Cloud deployment
+
+The repository includes [render.yaml](render.yaml) for a single Render Free Node web service in Singapore. Use a separate Neon Free PostgreSQL 16 database in AWS Singapore and a direct TLS connection string. This keeps development data on the local Docker database and the cloud assessment environment independent.
+
+1. Create a dedicated Neon project on its Free plan. Copy the direct database connection string with TLS enabled (disable the pooler in the connection dialog). Use `DATABASE_URL` only as a server-side secret.
+2. Connect this Git repository to Render and create a Blueprint using `render.yaml`. Select the Free compute plan. Supply `DATABASE_URL` and the agreed restricted `GROQ_API_KEY` in Render's environment configuration. Render creates four independent seed passwords.
+3. Render installs dependencies, generates Prisma Client and builds React and Express. Its startup command applies committed migrations and seeds the fictional organisations and test accounts, then starts the Node server. Seed and migration commands are repeatable against the dedicated demo database.
+4. Verify the public HTTPS URL, `/api/health` and `/api/health/db`. Sign in using the cloud seed passwords obtained directly from Render's environment settings. Share them securely for the assessment.
+5. To switch to direct OpenAI, configure `AI_PROVIDER=openai`, `OPENAI_API_KEY` and a supported structured-output model in the server environment. Redeploy and verify the same synthetic comparison. Keep provider settings aligned with the Blueprint when syncing.
+
+Production automatically uses Render's `PORT` and `RENDER_EXTERNAL_URL`; an explicit `APP_ORIGIN` overrides the latter for a custom HTTPS domain. `NODE_ENV=production` activates secure session cookies and serves the React build from Express. `HOST` defaults to `0.0.0.0` in production. The cloud service's filesystem is ephemeral; original uploaded bytes are persisted in Neon.
+
+For a local production-mode smoke test, run the build and then set `NODE_ENV=production`, `HOST=127.0.0.1`, a spare `PORT`, and an HTTPS `APP_ORIGIN` before starting the backend. Use the HTTP health endpoint to verify serving the built files; browser sign-in requires HTTPS with a Secure cookie.
+
+### Operating cost estimates
+
+The Render and Neon Free plans have no monthly charge within their limits. Render's free service sleeps after inactivity, so open the demo URL before the live assessment. Neon suspends compute when idle and resumes on demand. Review the providers' current quotas and billing settings before submitting.
+
+- [Render Free](https://render.com/docs/free) and [Neon plan allowances](https://neon.com/docs/introduction/plans).
+- Groq GPT-OSS 120B rates checked 21 December 2026: USD $0.33 per million input tokens and $0.71 per million output tokens. One locally verified Cedar Heights comparison recorded 764 input and 916 output tokens, approximately $0.00090 at those standard rates. 100 equivalent comparisons would cost approximately $0.09 at those rates. [Groq model pricing](https://console.groq.com/docs/model/openai/gpt-oss-120b)
+- OpenAI GPT-6 Luna standard short-context rates: $0.10 per million input tokens and $0.50 per million output tokens. The same token counts would be approximately $0.00053, illustrative only because token consumption varies by model. [OpenAI model pricing](https://developers.openai.com/api/docs/models/gpt-6-luna)
+
+## Live demonstration
+
+1. Explain the shared frontend, API, tenant-scoped schema and session cookies.
+2. Sign in as Alpha Designer, upload the two Cedar Heights samples, compare versions, and inspect the three pending changes with evidence.
+3. Sign in as Alpha Reviewer, approve one change with a comment, and reject another.
+4. Sign in as Alpha Marketing and open the department alert and approved-changes feed.
+5. Obtain the Alpha project ID from the signed-in project's API response. As Beta Reviewer, request `/api/projects/<alpha-project-id>` and demonstrate HTTP 404; attempt a decision as Alpha Designer and demonstrate HTTP 403.
+6. Demonstrate a small code change selected by the interviewer and run its relevant test. Explain how to onboard another organisation by adding its organisation, project and user records using the existing schema and seed configuration.
+
+## Known limitations and AI assistance
+
+- The application supports plain UTF-8 TXT and text-based PDF only. Scanned PDFs require OCR outside this assignment.
+- Source quotation checks establish that cited values occur in the documents. Department impact and inferred absence still require human judgment. Model completeness and semantic correctness cannot be guaranteed by quotation matching alone.
+- Comparisons run synchronously with a 45-second provider timeout and can be retried after failures. There is no background queue or external notification delivery.
+- The demo supports seeded test accounts and department-based access. Production onboarding, password reset, SSO, central audit export and long-term backup policies would need additional work.
+- Direct OpenAI live verification requires an approved OpenAI API key. The provider adapter is covered by mocked transport tests. A live Groq comparison using the exact synthetic samples was verified locally.
+- The free deployment plans are appropriate for a temporary assessment and have cold starts and resource limits.
+
+Estimated development time reported by the candidate: approximately **4 hours**. AI assistance from Codex was used for architecture planning, implementation, debugging, test creation, verification and documentation. The project uses React, Tailwind CSS, Express, Prisma, PostgreSQL, bcryptjs, Multer, PDF.js, Zod, the OpenAI Node SDK, Vitest, Supertest and Fontsource fonts. Dependency licences are available in the corresponding packages. The candidate is responsible for understanding and demonstrating the submission.
+
 ## Project status
 
-Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Phase 4 adds TXT/PDF uploads, original content and version history. Phase 5 adds AI comparison, evidence validation, retry handling and pending changes. Phases 6 and 7 add reviewer decisions, approved changes and department alerts. Cloud deployment and final delivery follow in the next phase.
+The local application workflow is complete and tested. Cloud verification and submission are the final delivery steps. The repository contains the complete source, schema migrations, synthetic fixtures, tests and deployment configuration.

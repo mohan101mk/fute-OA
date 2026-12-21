@@ -26,7 +26,7 @@ export function readProviderConfig(): ProviderConfig {
   if (provider === 'openai') {
     return {
       provider: AiProvider.OPENAI,
-      model: process.env.OPENAI_MODEL?.trim() || 'gpt-4o-mini',
+      model: process.env.OPENAI_MODEL?.trim() || 'gpt-6-luna',
       baseURL: 'https://api.openai.com/v1',
       apiKey: process.env.OPENAI_API_KEY?.trim() ?? '',
     };
