@@ -3,6 +3,7 @@ import { api, ApiError, errorMessage, type Project, type Session } from '../api'
 import ProjectDetails from './ProjectDetails';
 import DepartmentAlerts from './DepartmentAlerts';
 import Brand from './Brand';
+import Footer from './Footer';
 
 type Props = { session: Session; onSignOut: () => void };
 
@@ -39,7 +40,7 @@ export default function Workspace({ session, onSignOut }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-ivory text-ink">
+    <div className="flex min-h-screen flex-col bg-ivory text-ink">
       <header className="border-b border-rule bg-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <Brand subtitle={user.organization.name + ' workspace'} />
@@ -49,7 +50,7 @@ export default function Workspace({ session, onSignOut }: Props) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8 sm:py-12">
         {error && <p role="alert" className="mb-5 rounded-md bg-rosewash p-4 text-sm text-crimson-dark">{error}</p>}
         {selected ? (
           <ProjectDetails key={selected.id} project={selected} permissions={permissions} onBack={() => setSelected(null)} onSessionExpired={onSignOut} />
@@ -74,6 +75,7 @@ export default function Workspace({ session, onSignOut }: Props) {
           </>
         )}
       </main>
+      <Footer />
     </div>
   );
 }

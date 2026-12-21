@@ -182,7 +182,7 @@ Estimated development time reported by the candidate: approximately **4 hours**.
 
 The application is deployed to Render Free with PostgreSQL 16 on Neon Free. The local suite passed all 31 tests, TypeScript checks and the production build. Cloud verification on 21 December 2026 confirmed:
 
-- Both health endpoints returned HTTP 200, both committed migrations applied, and all four original seed accounts signed in with Secure, HttpOnly, SameSite cookies.
+- Both health endpoints returned HTTP 200, both committed migrations applied, and the four original seed accounts signed in with Secure, HttpOnly, SameSite cookies. Two additional Beta accounts (Designer and Marketing) were added afterward, bringing the seeded demo set listed above to six.
 - The exact Cedar Heights V1 TXT and equivalent V2 PDF uploaded as separate versions; downloaded originals matched the input bytes. An unsupported extension returned HTTP 415.
 - A live Groq GPT-OSS 120B comparison returned exactly the expected facade, clubhouse area and gallery opening changes with source evidence. Reported usage was 768 input and 1,219 output tokens (approximately $0.00112 at the published rates). Resubmitting the same version pair reused the comparison.
 - Reviewer approval and rejection recorded comments and timestamps. Marketing received the approved facade alert, and the Design alert was also available to the Designer. Pending and rejected changes were absent from the approved feed.

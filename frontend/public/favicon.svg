@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Project Change Desk">
+  <rect width="64" height="64" rx="8" fill="#861f32"/>
+  <path d="M46 16c-6-4-14-1-16 10l-3 17c-1.4 7-5.6 10.5-11 9.5" fill="none" stroke="#fffdf9" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19 30h22" fill="none" stroke="#fffdf9" stroke-width="6" stroke-linecap="round"/>
+</svg>

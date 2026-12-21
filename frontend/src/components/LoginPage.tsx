@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, postJson, type DemoAccount, type Session } from '../api';
 import Brand from './Brand';
+import Footer from './Footer';
 
 const inputClass = 'field-input';
 
@@ -51,8 +52,9 @@ export default function LoginPage({ onSignIn }: { onSignIn: (session: Session) =
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-ivory px-5 py-8 text-ink">
-      <section className="w-full max-w-md border border-rule bg-paper p-7 sm:p-10" aria-labelledby="sign-in-heading">
+    <div className="flex min-h-screen flex-col bg-ivory text-ink">
+      <main className="flex flex-1 items-center justify-center px-5 py-10">
+        <section className="w-full max-w-md border border-rule bg-paper p-7 sm:p-10" aria-labelledby="sign-in-heading">
         <div className="mb-9 border-b border-rule pb-5">
           <Brand />
         </div>
@@ -102,7 +104,9 @@ export default function LoginPage({ onSignIn }: { onSignIn: (session: Session) =
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-      </section>
-    </main>
+        </section>
+      </main>
+      <Footer />
+    </div>
   );
 }
