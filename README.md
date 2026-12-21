@@ -2,6 +2,10 @@
 
 An AI-assisted project change review application for fictional real-estate organisations.
 
+- Live demo: [Project Change Desk](https://project-change-desk-y02z.onrender.com/)
+- Source repository: [mohan101mk/fute-OA](https://github.com/mohan101mk/fute-OA)
+- Access: use the four seeded cloud accounts. Credentials are shared separately.
+
 ## Development setup
 
 Requires Node.js 22.12 or later, npm and Docker with Docker Compose for the local PostgreSQL database.
@@ -174,4 +178,15 @@ Estimated development time reported by the candidate: approximately **4 hours**.
 
 ## Project status
 
-The local application workflow is complete and tested. Cloud verification and submission are the final delivery steps. The repository contains the complete source, schema migrations, synthetic fixtures, tests and deployment configuration.
+The application is deployed to Render Free with PostgreSQL 16 on Neon Free. The local suite passed all 28 tests, TypeScript checks and the production build. Cloud verification on 21 December 2026 confirmed:
+
+- Both health endpoints returned HTTP 200, both committed migrations applied, and all four seed accounts signed in with Secure, HttpOnly, SameSite cookies.
+- The exact Cedar Heights V1 TXT and equivalent V2 PDF uploaded as separate versions; downloaded originals matched the input bytes. An unsupported extension returned HTTP 415.
+- A live Groq GPT-OSS 120B comparison returned exactly the expected facade, clubhouse area and gallery opening changes with source evidence. Reported usage was 768 input and 1,219 output tokens (approximately $0.00112 at the published rates). Resubmitting the same version pair reused the comparison.
+- Reviewer approval and rejection recorded comments and timestamps. Marketing received the approved facade alert, and the Design alert was also available to the Designer. Pending and rejected changes were absent from the approved feed.
+- Direct cross-tenant requests returned HTTP 404, non-reviewers attempting a decision received HTTP 403, and duplicate review decisions received HTTP 409. Signing out revoked each test session.
+- The cloud login and project pages rendered successfully, including the Marketing view at mobile width.
+
+The deployed Cedar Heights project retains this synthetic demonstration data: the facade is approved, the gallery date is rejected, and the clubhouse area is pending. The reviewer can approve the remaining change, or the designer can upload a fresh pair of sample briefs and run another comparison for a new walkthrough. Beta remains a separate project.
+
+Direct OpenAI live verification is pending an approved OpenAI API key. The repository contains the complete source, schema migrations, synthetic fixtures, tests and deployment configuration. The candidate should share the cloud demo URL, GitHub link, and the four cloud account details securely with the assessment team.
