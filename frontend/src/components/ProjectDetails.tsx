@@ -56,7 +56,7 @@ export default function ProjectDetails({ project, permissions, onBack, onSession
       {detail && (
         <div className="mt-7 space-y-6">
           {canReview && <ReviewPanel projectId={project.id} onSessionExpired={onSessionExpired} onDecided={() => setReload(previous => previous + 1)} />}
-          {permissions.includes('view_alerts') && <DepartmentAlerts projectId={project.id} onSessionExpired={onSessionExpired} />}
+          {permissions.includes('view_alerts') && <DepartmentAlerts key={reload} projectId={project.id} onSessionExpired={onSessionExpired} />}
           {canViewDocuments && <DocumentHistory projectId={project.id} canUpload={canUpload} versions={versions} setVersions={setVersions} onSessionExpired={onSessionExpired} />}
           {canViewComparisons && (canReview ? <details className="border border-rule bg-paper">
             <summary className="cursor-pointer px-5 py-5 font-display text-3xl sm:px-7">Comparison history</summary>

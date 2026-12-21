@@ -76,7 +76,7 @@ Sign in as Alpha Reviewer and open Cedar Heights. The pending queue includes the
 
 Approval publishes the change to the approved feed and creates one in-app alert per affected department. The status, decision and alerts are written in a single PostgreSQL transaction. Rejection records the decision without publishing the change or creating alerts. Concurrent decisions are rejected with HTTP 409 after the first succeeds.
 
-Designer and Reviewer accounts can view approved changes for their projects. Marketing and Sales accounts receive only approved changes and alerts relevant to their own department within their organisation. Department alerts are available on the workspace and project screens. The seeded Marketing account can verify the department workflow. Sales is supported by the role model and exercised with a disposable account in the tests.
+Designer and Reviewer accounts can view approved changes for their projects. Marketing and Sales accounts receive only approved changes relevant to their own department within their organisation. Every role can receive alerts for its assigned department. Department alerts are available on the workspace and project screens. The seeded Marketing account can verify the department workflow. Sales is supported by the role model and exercised with a disposable account in the tests.
 
 ## Verify
 

@@ -7,25 +7,31 @@ type Queue = { changes: ProjectChange[]; history: ProjectChange[] };
 function DecisionForm({ change, projectId, onDecided, onSessionExpired }: {
   change: ProjectChange;
   projectId: string;
-  onDecided: () => void;
+  onDecided: (change?: ProjectChange) => void;
   onSessionExpired: () => void;
 }) {
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
+  const [finalized, setFinalized] = useState(false);
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState<ReviewDecision['decision']>('APPROVED');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !comment.trim()) return;
+    if (busy || finalized || !comment.trim()) return;
     setBusy(true);
     setError('');
     try {
-      await postJson('/projects/' + projectId + '/changes/' + change.id + '/decision', { decision: outcome, comment });
-      onDecided();
+      const result = await postJson<{ change: ProjectChange }>('/projects/' + projectId + '/changes/' + change.id + '/decision', { decision: outcome, comment });
+      setFinalized(true);
+      onDecided(result.change);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) onSessionExpired();
-      else if (error instanceof ApiError && error.status === 409) onDecided();
+      else if (error instanceof ApiError && error.status === 409) {
+        setFinalized(true);
+        setError(errorMessage(error));
+        onDecided();
+      }
       else setError(errorMessage(error));
     } finally {
       setBusy(false);
@@ -35,8 +41,8 @@ function DecisionForm({ change, projectId, onDecided, onSessionExpired }: {
   return (
     <form className="mt-5 border-t border-rule pt-5" onSubmit={submit}>
       <label className="mb-2 block text-sm font-semibold" htmlFor={'comment-' + change.id}>Review comment</label>
-      <textarea id={'comment-' + change.id} value={comment} onChange={event => setComment(event.target.value)} className="field-input min-h-20 resize-y" placeholder="Record your reason for the decision." required maxLength={2000} disabled={busy} />
-      <fieldset className="mt-3" disabled={busy}>
+      <textarea id={'comment-' + change.id} value={comment} onChange={event => setComment(event.target.value)} className="field-input min-h-20 resize-y" placeholder="Record your reason for the decision." required maxLength={2000} disabled={busy || finalized} />
+      <fieldset className="mt-3" disabled={busy || finalized}>
         <legend className="mb-2 text-sm font-semibold">Decision</legend>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2"><input type="radio" className="accent-crimson" checked={outcome === 'APPROVED'} onChange={() => setOutcome('APPROVED')} name={'decision-' + change.id} /> Approve</label>
@@ -45,7 +51,7 @@ function DecisionForm({ change, projectId, onDecided, onSessionExpired }: {
       </fieldset>
       {error && <p role="alert" className="mt-3 text-sm text-crimson-dark">{error}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="submit" className={outcome === 'APPROVED' ? 'button-primary' : 'button-secondary'} disabled={busy || !comment.trim()}>{busy ? 'Recording…' : outcome === 'APPROVED' ? 'Approve change' : 'Reject change'}</button>
+        <button type="submit" className={outcome === 'APPROVED' ? 'button-primary' : 'button-secondary'} disabled={busy || finalized || !comment.trim()}>{busy ? 'Recording…' : outcome === 'APPROVED' ? 'Approve change' : 'Reject change'}</button>
         <p className="text-xs text-muted">This decision is final.</p>
       </div>
     </form>
@@ -73,7 +79,13 @@ export default function ReviewPanel({ projectId, onSessionExpired, onDecided }: 
     return () => controller.abort();
   }, [projectId, reload, onSessionExpired]);
 
-  function refresh() {
+  function refresh(change?: ProjectChange) {
+    if (change) {
+      setQueue(previous => previous && {
+        changes: previous.changes.filter(item => item.id !== change.id),
+        history: [change, ...previous.history.filter(item => item.id !== change.id)],
+      });
+    }
     setReload(previous => previous + 1);
     onDecided();
   }
@@ -85,7 +97,7 @@ export default function ReviewPanel({ projectId, onSessionExpired, onDecided }: 
           <h2 id="review-heading" className="font-display text-3xl">Pending review</h2>
           {queue && <p className="mt-1 text-sm text-muted" aria-live="polite">{queue.changes.length} awaiting decision</p>}
         </div>
-        <button className="button-secondary" onClick={refresh}>Refresh</button>
+        <button className="button-secondary" onClick={() => refresh()}>Refresh</button>
       </div>
       {error && <p role="alert" className="m-5 text-sm text-crimson-dark">{error}</p>}
       {!queue && !error && <p role="status" className="p-5 text-sm text-muted">Loading review queue…</p>}
