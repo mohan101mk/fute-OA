@@ -9,7 +9,14 @@
   "scripts": {
     "dev": "concurrently --kill-others --names api,web \"npm run dev --workspace backend\" \"npm run dev --workspace frontend\"",
     "build": "npm run build --workspaces",
-    "typecheck": "npm run typecheck --workspaces"
+    "typecheck": "npm run typecheck --workspaces",
+    "db:up": "docker compose --env-file backend/.env up -d --wait",
+    "db:down": "docker compose --env-file backend/.env down",
+    "db:generate": "npm run db:generate --workspace backend",
+    "db:migrate": "npm run db:migrate --workspace backend",
+    "db:migrate:dev": "npm run db:migrate:dev --workspace backend --",
+    "db:seed": "npm run db:seed --workspace backend",
+    "db:status": "npm run db:status --workspace backend"
   },
   "devDependencies": {
     "concurrently": "9.2.4"

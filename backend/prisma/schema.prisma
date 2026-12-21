@@ -1,0 +1,221 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DESIGNER
+  REVIEWER
+  MARKETING
+  SALES
+}
+
+enum Department {
+  DESIGN
+  REVIEW
+  MARKETING
+  SALES
+}
+
+enum ComparisonStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ChangeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReviewOutcome {
+  APPROVED
+  REJECTED
+}
+
+enum AiProvider {
+  GROQ
+  OPENAI
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  branding  Json?
+  createdAt DateTime @default(now())
+
+  users    User[]
+  projects Project[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String     @id @default(uuid()) @db.Uuid
+  organizationId String     @db.Uuid
+  name           String
+  email          String
+  passwordHash   String
+  role           Role
+  department     Department
+  createdAt      DateTime   @default(now())
+
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sessions         Session[]
+  documentVersions DocumentVersion[]
+  comparisons      Comparison[]
+  reviewDecisions  ReviewDecision[]
+
+  // Composite keys let child records reference a user within their own tenant.
+  @@unique([organizationId, id])
+  @@unique([organizationId, email])
+  @@map("users")
+}
+
+model Project {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String
+  description    String?
+  createdAt      DateTime @default(now())
+
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  documentVersions DocumentVersion[]
+  comparisons      Comparison[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@map("projects")
+}
+
+model DocumentVersion {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  projectId      String   @db.Uuid
+  versionNumber  Int
+  fileName       String
+  mimeType       String
+  fileContent    Bytes
+  extractedText  String
+  uploadedById   String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  project        Project      @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict)
+  uploadedBy     User         @relation(fields: [organizationId, uploadedById], references: [organizationId, id], onDelete: Restrict)
+  oldComparisons Comparison[] @relation("OldVersion")
+  newComparisons Comparison[] @relation("NewVersion")
+
+  @@unique([organizationId, projectId, id])
+  @@unique([organizationId, projectId, versionNumber])
+  @@index([organizationId, uploadedById])
+  @@map("document_versions")
+}
+
+model Comparison {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  projectId      String           @db.Uuid
+  oldVersionId   String           @db.Uuid
+  newVersionId   String           @db.Uuid
+  createdById    String           @db.Uuid
+  status         ComparisonStatus @default(PENDING)
+  provider       AiProvider?
+  model          String?
+  errorMessage   String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  project    Project         @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict)
+  oldVersion DocumentVersion @relation("OldVersion", fields: [organizationId, projectId, oldVersionId], references: [organizationId, projectId, id], onDelete: Restrict)
+  newVersion DocumentVersion @relation("NewVersion", fields: [organizationId, projectId, newVersionId], references: [organizationId, projectId, id], onDelete: Restrict)
+  createdBy  User            @relation(fields: [organizationId, createdById], references: [organizationId, id], onDelete: Restrict)
+  changes    Change[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, oldVersionId, newVersionId])
+  @@index([organizationId, createdById])
+  @@index([organizationId, projectId, newVersionId])
+  @@map("comparisons")
+}
+
+model Change {
+  id                  String       @id @default(uuid()) @db.Uuid
+  organizationId      String       @db.Uuid
+  comparisonId        String       @db.Uuid
+  field               String
+  oldValue            String
+  newValue            String
+  oldEvidence         String
+  newEvidence         String
+  affectedDepartments Department[]
+  suggestedAction     String
+  impactInferred      Boolean
+  impactNote          String?
+  status              ChangeStatus @default(PENDING)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  comparison      Comparison       @relation(fields: [organizationId, comparisonId], references: [organizationId, id], onDelete: Restrict)
+  reviewDecisions ReviewDecision[]
+  alerts          Alert[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, comparisonId])
+  @@index([organizationId, status])
+  @@map("changes")
+}
+
+model ReviewDecision {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  changeId       String        @db.Uuid
+  reviewerId     String        @db.Uuid
+  decision       ReviewOutcome
+  comment        String
+  createdAt      DateTime      @default(now())
+
+  change   Change @relation(fields: [organizationId, changeId], references: [organizationId, id], onDelete: Restrict)
+  reviewer User   @relation(fields: [organizationId, reviewerId], references: [organizationId, id], onDelete: Restrict)
+
+  // A change receives one final decision, with its reviewer and comment retained.
+  @@unique([organizationId, changeId])
+  @@index([organizationId, reviewerId])
+  @@map("review_decisions")
+}
+
+model Alert {
+  id             String     @id @default(uuid()) @db.Uuid
+  organizationId String     @db.Uuid
+  changeId       String     @db.Uuid
+  department     Department
+  message        String
+  createdAt      DateTime   @default(now())
+
+  change Change @relation(fields: [organizationId, changeId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, changeId, department])
+  @@index([organizationId, department, createdAt])
+  @@map("alerts")
+}
+
+model Session {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  userId         String   @db.Uuid
+  tokenHash      String   @unique
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade)
+
+  @@index([organizationId, userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
