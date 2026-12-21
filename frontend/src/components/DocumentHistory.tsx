@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { api, ApiError, errorMessage, type DocumentVersion, type DocumentVersionSummary } from '../api';
 
-type Props = { projectId: string; canUpload: boolean; onSessionExpired: () => void };
+type Props = {
+  projectId: string;
+  canUpload: boolean;
+  versions: DocumentVersionSummary[] | null;
+  setVersions: Dispatch<SetStateAction<DocumentVersionSummary[] | null>>;
+  onSessionExpired: () => void;
+};
 const MAX_BYTES = 5 * 1024 * 1024;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export default function DocumentHistory({ projectId, canUpload, onSessionExpired }: Props) {
+export default function DocumentHistory({ projectId, canUpload, versions, setVersions, onSessionExpired }: Props) {
   const path = '/projects/' + projectId + '/versions';
-  const [versions, setVersions] = useState<DocumentVersionSummary[] | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState('');
@@ -29,7 +34,7 @@ export default function DocumentHistory({ projectId, canUpload, onSessionExpired
         else setError(errorMessage(error));
       });
     return () => controller.abort();
-  }, [path, reload, onSessionExpired]);
+  }, [path, reload, setVersions, onSessionExpired]);
 
   function handleError(error: unknown) {
     if (error instanceof ApiError && error.status === 401) onSessionExpired();

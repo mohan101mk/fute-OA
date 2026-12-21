@@ -60,6 +60,16 @@ Successful uploads keep the original bytes and extracted text. The server assign
 
 The document integration tests use a disposable project, exercise concurrent uploads and verify that original document bytes match the downloads. They clean up the project and test sessions afterward.
 
+## AI comparison
+
+Set `AI_PROVIDER=groq` and `GROQ_API_KEY` in `backend/.env` for Groq testing. The default Groq model is `openai/gpt-oss-120b`. To use OpenAI directly, set `AI_PROVIDER=openai`, `OPENAI_API_KEY` and a supported `OPENAI_MODEL` (default `gpt-4o-mini`). Restart the development server after editing the environment. The SDK selects the corresponding API endpoint and requires only the selected provider's key.
+
+As a designer, upload two document versions, select the original and newer revisions under AI comparison, and choose **Compare versions**. Both providers receive the same structured-output prompt and schema. Before storing a change, the backend validates its shape and confirms the quoted passages and values against the corresponding original documents. Departmental impacts and actions are identified as inferred when appropriate. They remain pending human review.
+
+Each version pair has one comparison record, which tracks its processing status, provider, model, token usage and any safe failure reason. Duplicate or concurrent requests for the same pair reuse the existing record. A failed or abandoned comparison can be retried without reuploading its documents. The provider request timeout is 45 seconds; successful results and their changes are committed together.
+
+The regular integration suite mocks the AI transport so it can run without API keys or paid calls. For a live Groq check, compare the two exact Cedar Heights sample TXT files. Expect the entrance facade material, clubhouse area and sales gallery opening date to change, with the apartment mix unchanged. Groq is used for development testing; the assessment's requested direct OpenAI API is configurable when an approved key is provided.
+
 ## Verify
 
 ```sh
@@ -77,4 +87,4 @@ The integration tests require the local database to be running, migrated and see
 
 ## Project status
 
-Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Phase 4 adds TXT/PDF uploads, original content and version history. AI comparisons, approval decisions, alerts and cloud deployment follow in later phases.
+Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Phase 4 adds TXT/PDF uploads, original content and version history. Phase 5 adds AI comparison, evidence validation, retry handling and pending changes. Approval decisions, alerts and cloud deployment follow in later phases.

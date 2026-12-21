@@ -39,6 +39,31 @@ export type PendingChangeSummary = {
   status: string;
 };
 
+export type ComparisonChange = PendingChangeSummary & {
+  oldEvidence: string;
+  newEvidence: string;
+  affectedDepartments: string[];
+  suggestedAction: string;
+  impactInferred: boolean;
+  impactNote: string | null;
+};
+
+export type Comparison = {
+  id: string;
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  provider: 'GROQ' | 'OPENAI' | null;
+  model: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  retryAvailable: boolean;
+  oldVersion: Pick<DocumentVersionSummary, 'id' | 'versionNumber' | 'fileName'>;
+  newVersion: Pick<DocumentVersionSummary, 'id' | 'versionNumber' | 'fileName'>;
+  changes: ComparisonChange[];
+};
+
 export class ApiError extends Error {
   readonly status: number;
 

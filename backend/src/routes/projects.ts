@@ -5,6 +5,7 @@ import { prisma } from '../db/client.js';
 import { requirePermission, requireSession, signedInUser } from '../auth/session.js';
 import { MAX_DOCUMENT_BYTES } from '../documents/document-text.js';
 import { downloadDocumentVersion, listDocumentVersions, uploadDocumentVersion, viewDocumentVersion } from '../documents/document-versions.js';
+import { getComparison, listComparisons, retryComparison, startComparison } from '../ai/comparisons.js';
 
 const router = Router();
 router.use(requireSession);
@@ -91,6 +92,48 @@ router.get('/:projectId/versions/:versionId/download', requirePermission('view_d
   response.type(version.mimeType);
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.send(Buffer.from(version.fileContent));
+});
+
+const versionPairSchema = z.object({ oldVersionId: z.uuid(), newVersionId: z.uuid() });
+
+router.get('/:projectId/comparisons', requirePermission('view_pending_changes'), async (request, response) => {
+  const { organizationId } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  response.json({ comparisons: await listComparisons({ organizationId, projectId }) });
+});
+
+router.post('/:projectId/comparisons', requirePermission('run_comparison'), async (request, response) => {
+  const { organizationId, id: createdById } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  const pair = versionPairSchema.safeParse(request.body);
+  if (!pair.success) {
+    response.status(400).json({ error: 'Select a valid original and revised document version.' });
+    return;
+  }
+  const comparison = await startComparison({ organizationId, projectId }, createdById, pair.data);
+  response.json({ comparison });
+});
+
+router.get('/:projectId/comparisons/:comparisonId', requirePermission('view_pending_changes'), async (request, response) => {
+  const { organizationId } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  const id = z.uuid().safeParse(request.params.comparisonId);
+  if (!id.success) {
+    response.status(404).json({ error: 'Comparison not found.' });
+    return;
+  }
+  response.json({ comparison: await getComparison({ organizationId, projectId }, id.data) });
+});
+
+router.post('/:projectId/comparisons/:comparisonId/retry', requirePermission('run_comparison'), async (request, response) => {
+  const { organizationId } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  const id = z.uuid().safeParse(request.params.comparisonId);
+  if (!id.success) {
+    response.status(404).json({ error: 'Comparison not found.' });
+    return;
+  }
+  response.json({ comparison: await retryComparison({ organizationId, projectId }, id.data) });
 });
 
 router.get('/:projectId/review-queue', requirePermission('review_changes'), async (request, response) => {

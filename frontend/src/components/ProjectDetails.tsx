@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, errorMessage, type PendingChangeSummary, type Project } from '../api';
+import { api, ApiError, errorMessage, type DocumentVersionSummary, type PendingChangeSummary, type Project } from '../api';
 import DocumentHistory from './DocumentHistory';
+import ComparisonPanel from './ComparisonPanel';
 
 type Props = {
   project: Project;
@@ -14,9 +15,12 @@ type Detail = { project: Project; changes?: PendingChangeSummary[] };
 export default function ProjectDetails({ project, permissions, onBack, onSessionExpired }: Props) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState('');
+  const [versions, setVersions] = useState<DocumentVersionSummary[] | null>(null);
   const canViewDocuments = permissions.includes('view_documents');
   const canUpload = permissions.includes('upload_documents');
   const canReview = permissions.includes('review_changes');
+  const canCompare = permissions.includes('run_comparison');
+  const canViewComparisons = permissions.includes('view_pending_changes');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,7 +56,8 @@ export default function ProjectDetails({ project, permissions, onBack, onSession
       {!detail && !error && <p role="status" className="mt-5 text-sm text-muted">Loading project…</p>}
       {detail && (
         <div className="mt-7 space-y-6">
-          {canViewDocuments && <DocumentHistory projectId={project.id} canUpload={canUpload} onSessionExpired={onSessionExpired} />}
+          {canViewDocuments && <DocumentHistory projectId={project.id} canUpload={canUpload} versions={versions} setVersions={setVersions} onSessionExpired={onSessionExpired} />}
+          {canViewComparisons && <ComparisonPanel projectId={project.id} versions={versions} canCompare={canCompare} onSessionExpired={onSessionExpired} />}
           {detail.changes && (
             <section className="border border-rule bg-paper p-5 sm:p-7">
               <h2 className="font-display text-3xl">Pending review</h2>

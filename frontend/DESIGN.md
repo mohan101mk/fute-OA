@@ -19,3 +19,5 @@ An architectural project register with an ivory canvas, white-paper work surface
 ## Components
 
 Use clear, conventional forms and buttons, strong visible focus, readable inline feedback, quiet ruled sections and responsive content columns. Version history uses a compact, accessible row layout with explicit actions. Status tint communicates operational meaning; avoid unnecessary decoration or claims. Keep access and role restrictions visible through available actions.
+
+Comparison results extend the register with adjacent original/revised evidence panels, readable department labels and explicit pending-review and inferred-impact text. At narrow breakpoints, these panels stack in source order.
