@@ -1,5 +1,6 @@
 import { prisma } from '../db/client.js';
 import { AI_TIMEOUT_MS, ComparisonFailure, compareBriefs, readProviderConfig, type ProviderConfig } from './provider.js';
+import { changeSelect } from '../reviews/changes.js';
 
 type ProjectScope = { organizationId: string; projectId: string };
 type VersionPair = { oldVersionId: string; newVersionId: string };
@@ -23,10 +24,7 @@ const comparisonSelect = {
   newVersion: { select: { id: true, versionNumber: true, fileName: true } },
   changes: {
     orderBy: { field: 'asc' },
-    select: {
-      id: true, field: true, oldValue: true, newValue: true, oldEvidence: true, newEvidence: true,
-      affectedDepartments: true, suggestedAction: true, impactInferred: true, impactNote: true, status: true,
-    },
+    select: changeSelect,
   },
 } as const;
 

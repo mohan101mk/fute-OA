@@ -6,6 +6,7 @@ import { requirePermission, requireSession, signedInUser } from '../auth/session
 import { MAX_DOCUMENT_BYTES } from '../documents/document-text.js';
 import { downloadDocumentVersion, listDocumentVersions, uploadDocumentVersion, viewDocumentVersion } from '../documents/document-versions.js';
 import { getComparison, listComparisons, retryComparison, startComparison } from '../ai/comparisons.js';
+import { approvedChanges, decideChange, departmentAlerts, reviewQueue } from '../reviews/changes.js';
 
 const router = Router();
 router.use(requireSession);
@@ -21,6 +22,11 @@ router.get('/', async (request, response) => {
     orderBy: { name: 'asc' },
   });
   response.json({ projects });
+});
+
+router.get('/alerts', requirePermission('view_alerts'), async (request, response) => {
+  const { organizationId, department } = signedInUser(request);
+  response.json({ alerts: await departmentAlerts({ organizationId }, department) });
 });
 
 // Every project endpoint looks up the project within the authenticated tenant.
@@ -139,12 +145,42 @@ router.post('/:projectId/comparisons/:comparisonId/retry', requirePermission('ru
 router.get('/:projectId/review-queue', requirePermission('review_changes'), async (request, response) => {
   const { organizationId } = signedInUser(request);
   const projectId: string = response.locals.project.id;
-  const changes = await prisma.change.findMany({
-    where: { organizationId, status: 'PENDING', comparison: { projectId } },
-    select: { id: true, field: true, oldValue: true, newValue: true, status: true },
-    orderBy: { createdAt: 'asc' },
-  });
-  response.json({ changes });
+  response.json(await reviewQueue({ organizationId, projectId }));
+});
+
+const decisionSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']),
+  comment: z.string().trim().min(1).max(2000),
+});
+
+router.post('/:projectId/changes/:changeId/decision', requirePermission('review_changes'), async (request, response) => {
+  const { organizationId, id: reviewerId } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  const id = z.uuid().safeParse(request.params.changeId);
+  if (!id.success) {
+    response.status(404).json({ error: 'Change not found.' });
+    return;
+  }
+  const input = decisionSchema.safeParse(request.body);
+  if (!input.success) {
+    response.status(400).json({ error: 'Choose approve or reject and enter a comment (up to 2,000 characters).' });
+    return;
+  }
+  const change = await decideChange({ organizationId, projectId }, reviewerId, id.data, input.data.decision, input.data.comment);
+  response.json({ change });
+});
+
+router.get('/:projectId/approved-changes', requirePermission('view_approved_changes'), async (request, response) => {
+  const { organizationId, department, role } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  const filter = role === 'MARKETING' || role === 'SALES' ? department : undefined;
+  response.json({ changes: await approvedChanges({ organizationId, projectId }, filter) });
+});
+
+router.get('/:projectId/alerts', requirePermission('view_alerts'), async (request, response) => {
+  const { organizationId, department } = signedInUser(request);
+  const projectId: string = response.locals.project.id;
+  response.json({ alerts: await departmentAlerts({ organizationId, projectId }, department) });
 });
 
 export default router;

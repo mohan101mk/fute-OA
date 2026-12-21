@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, errorMessage, type Project, type Session } from '../api';
 import ProjectDetails from './ProjectDetails';
+import DepartmentAlerts from './DepartmentAlerts';
 
 type Props = { session: Session; onSignOut: () => void };
 
@@ -59,6 +60,7 @@ export default function Workspace({ session, onSignOut }: Props) {
             <p className="mt-2 text-muted">{user.organization.name}'s real-estate projects</p>
             {projects === null && !error && <p role="status" className="mt-8 text-sm text-muted">Loading projects…</p>}
             {projects?.length === 0 && <p className="mt-8 border border-rule bg-paper p-5 text-sm text-muted">No projects in this workspace.</p>}
+            {permissions.includes('view_alerts') && <div className="mt-7"><DepartmentAlerts onSessionExpired={onSignOut} onOpenProject={id => setSelected(projects?.find(project => project.id === id) ?? null)} /></div>}
             <div className="mt-7 divide-y divide-rule border-y border-rule bg-paper">
               {projects?.map((project) => (
                 <button key={project.id} onClick={() => setSelected(project)} className="group flex w-full flex-wrap items-center justify-between gap-4 p-5 text-left hover:bg-ivory sm:p-6">

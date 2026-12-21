@@ -70,6 +70,14 @@ Each version pair has one comparison record, which tracks its processing status,
 
 The regular integration suite mocks the AI transport so it can run without API keys or paid calls. For a live Groq check, compare the two exact Cedar Heights sample TXT files. Expect the entrance facade material, clubhouse area and sales gallery opening date to change, with the apartment mix unchanged. Groq is used for development testing; the assessment's requested direct OpenAI API is configurable when an approved key is provided.
 
+## Review, approval and alerts
+
+Sign in as Alpha Reviewer and open Cedar Heights. The pending queue includes the original and revised values, evidence, version pair and inferred department impacts. Select approve or reject, enter a review comment, and record the decision. Decision history identifies the reviewer, outcome, comment and timestamp. A final decision cannot be changed.
+
+Approval publishes the change to the approved feed and creates one in-app alert per affected department. The status, decision and alerts are written in a single PostgreSQL transaction. Rejection records the decision without publishing the change or creating alerts. Concurrent decisions are rejected with HTTP 409 after the first succeeds.
+
+Designer and Reviewer accounts can view approved changes for their projects. Marketing and Sales accounts receive only approved changes and alerts relevant to their own department within their organisation. Department alerts are available on the workspace and project screens. The seeded Marketing account can verify the department workflow. Sales is supported by the role model and exercised with a disposable account in the tests.
+
 ## Verify
 
 ```sh
@@ -87,4 +95,4 @@ The integration tests require the local database to be running, migrated and see
 
 ## Project status
 
-Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Phase 4 adds TXT/PDF uploads, original content and version history. Phase 5 adds AI comparison, evidence validation, retry handling and pending changes. Approval decisions, alerts and cloud deployment follow in later phases.
+Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Phase 4 adds TXT/PDF uploads, original content and version history. Phase 5 adds AI comparison, evidence validation, retry handling and pending changes. Phases 6 and 7 add reviewer decisions, approved changes and department alerts. Cloud deployment and final delivery follow in the next phase.

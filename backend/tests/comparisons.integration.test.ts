@@ -19,6 +19,8 @@ let designer: string;
 let reviewer: string;
 let marketing: string;
 let beta: string;
+let sales: string;
+let salesId: string;
 const cookies: string[] = [];
 
 async function login(organization: string, email: string, passwordKey: string) {
@@ -69,6 +71,13 @@ beforeAll(async () => {
   reviewer = await login('alpha', 'reviewer@alpha.example', 'SEED_ALPHA_REVIEWER_PASSWORD');
   marketing = await login('alpha', 'marketing@alpha.example', 'SEED_ALPHA_MARKETING_PASSWORD');
   beta = await login('beta', 'reviewer@beta.example', 'SEED_BETA_REVIEWER_PASSWORD');
+  const marketer = await prisma.user.findUniqueOrThrow({ where: { organizationId_email: { organizationId: org.id, email: 'marketing@alpha.example' } } });
+  const salesEmail = 'sales-' + randomUUID() + '@alpha.example';
+  const salesUser = await prisma.user.create({ data: {
+    organizationId: org.id, name: 'Test Sales', email: salesEmail, role: 'SALES', department: 'SALES', passwordHash: marketer.passwordHash,
+  } });
+  salesId = salesUser.id;
+  sales = await login('alpha', salesEmail, 'SEED_ALPHA_MARKETING_PASSWORD');
 }, 20000);
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -77,11 +86,14 @@ afterAll(async () => {
   try {
     for (const cookie of cookies) await request(app).post('/api/auth/logout').set('Cookie', cookie);
     if (projectId) {
+      await prisma.alert.deleteMany({ where: { change: { comparison: { projectId } } } });
+      await prisma.reviewDecision.deleteMany({ where: { change: { comparison: { projectId } } } });
       await prisma.change.deleteMany({ where: { comparison: { projectId } } });
       await prisma.comparison.deleteMany({ where: { projectId } });
       await prisma.documentVersion.deleteMany({ where: { projectId } });
       await prisma.project.delete({ where: { id: projectId } });
     }
+    if (salesId) await prisma.user.delete({ where: { id: salesId } });
   } finally { await prisma.$disconnect(); }
 });
 
@@ -102,6 +114,77 @@ describe('AI comparisons', () => {
     const duplicate = await request(app).post(comparisonPath()).set('Cookie', designer).send(pair).expect(200);
     expect(duplicate.body.comparison.id).toBe(response.body.comparison.id);
     expect(provider).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes only approved changes, records decisions and alerts each affected department exactly once', async () => {
+    useGroq();
+    mockProvider();
+    const pair = await uploadPair();
+    const result = await request(app).post(comparisonPath()).set('Cookie', designer).send(pair).expect(200);
+    const changes = result.body.comparison.changes;
+    const facade = changes.find((change: { field: string }) => change.field === 'Entrance facade');
+    const clubhouse = changes.find((change: { field: string }) => change.field === 'Clubhouse area');
+    const gallery = changes.find((change: { field: string }) => change.field === 'Sales gallery opening');
+    const path = '/api/projects/' + projectId;
+    const decisionPath = (id: string) => path + '/changes/' + id + '/decision';
+    const get = (suffix: string, cookie: string) => request(app).get(path + suffix).set('Cookie', cookie);
+    const decide = (id: string, cookie: string, decision: string, comment: string) =>
+      request(app).post(decisionPath(id)).set('Cookie', cookie).send({ decision, comment });
+
+    const queue = await get('/review-queue', reviewer).expect(200);
+    expect(queue.body.changes).toEqual(expect.arrayContaining([expect.objectContaining({ id: facade.id, oldEvidence: facade.oldEvidence })]));
+    const before = await get('/approved-changes', marketing).expect(200);
+    const alertsBefore = await get('/alerts', marketing).expect(200);
+    await decide(facade.id, designer, 'APPROVED', 'Review').expect(403);
+    await decide(facade.id, marketing, 'APPROVED', 'Review').expect(403);
+    await decide(facade.id, sales, 'APPROVED', 'Review').expect(403);
+    const cedar = await prisma.project.findFirstOrThrow({ where: { name: 'Cedar Heights', organization: { slug: 'alpha' } } });
+    await request(app).post('/api/projects/' + cedar.id + '/changes/' + facade.id + '/decision').set('Cookie', reviewer).send({ decision: 'APPROVED', comment: 'Wrong project' }).expect(404);
+    await decide(facade.id, beta, 'APPROVED', 'Review').expect(404);
+    await decide(facade.id, reviewer, 'APPROVED', '  ').expect(400);
+    await get('/review-queue', marketing).expect(403);
+    await get('/approved-changes', beta).expect(404);
+    await get('/alerts', beta).expect(404);
+
+    const concurrent = await Promise.all([
+      decide(facade.id, reviewer, 'APPROVED', 'Source verified.'),
+      decide(facade.id, reviewer, 'APPROVED', 'Source verified.'),
+    ]);
+    expect(concurrent.map(response => response.status).sort()).toEqual([200, 409]);
+    await decide(clubhouse.id, reviewer, 'APPROVED', 'Area verified.').expect(200);
+    await decide(gallery.id, reviewer, 'REJECTED', 'Confirm the date first.').expect(200);
+    const after = await get('/approved-changes', marketing).expect(200);
+    expect(after.body.changes.map((change: { id: string }) => change.id).filter((id: string) => changes.some((change: { id: string }) => change.id === id)).sort()).toEqual([facade.id, clubhouse.id].sort());
+    expect(before.body.changes.some((change: { id: string }) => changes.some((candidate: { id: string }) => candidate.id === change.id))).toBe(false);
+    const salesFeed = await get('/approved-changes', sales).expect(200);
+    expect(salesFeed.body.changes.map((change: { id: string }) => change.id).filter((id: string) => changes.some((change: { id: string }) => change.id === id))).toEqual([clubhouse.id]);
+    const salesAlerts = await get('/alerts', sales).expect(200);
+    expect(salesAlerts.body.alerts.filter((alert: { change: { id: string } }) => changes.some((change: { id: string }) => change.id === alert.change.id))).toEqual([
+      expect.objectContaining({ department: 'SALES', change: expect.objectContaining({ id: clubhouse.id }) }),
+    ]);
+    const workspaceAlerts = await request(app).get('/api/projects/alerts').set('Cookie', marketing).expect(200);
+    expect(workspaceAlerts.body.alerts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ change: expect.objectContaining({ id: facade.id, comparison: { project: expect.objectContaining({ id: projectId }) } }) }),
+    ]));
+    await request(app).get('/api/projects/alerts').set('Cookie', beta).expect(403);
+    const alerts = await get('/alerts', marketing).expect(200);
+    expect(alerts.body.alerts.length - alertsBefore.body.alerts.length).toBe(2);
+    expect(alerts.body.alerts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ change: expect.objectContaining({ id: facade.id }), department: 'MARKETING' }),
+      expect.objectContaining({ change: expect.objectContaining({ id: clubhouse.id }), department: 'MARKETING' }),
+    ]));
+    const storedAlerts = await prisma.alert.findMany({ where: { changeId: { in: [facade.id, clubhouse.id, gallery.id] } } });
+    expect(storedAlerts.map(alert => [alert.changeId, alert.department])).toEqual(expect.arrayContaining([
+      [facade.id, 'MARKETING'], [clubhouse.id, 'MARKETING'], [clubhouse.id, 'SALES'],
+    ]));
+    expect(storedAlerts).toHaveLength(3);
+    const history = await get('/review-queue', reviewer).expect(200);
+    expect(history.body.changes.some((change: { id: string }) => change.id === gallery.id)).toBe(false);
+    expect(history.body.history).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: gallery.id, status: 'REJECTED', reviewDecisions: [expect.objectContaining({ comment: 'Confirm the date first.', reviewer: { name: 'Alpha Reviewer' } })] }),
+    ]));
+    await decide(gallery.id, reviewer, 'APPROVED', 'Changed mind').expect(409);
+    await get('/alerts', reviewer).expect(403);
   });
 
   it('uses OpenAI when selected and returns the same validated change structure', async () => {

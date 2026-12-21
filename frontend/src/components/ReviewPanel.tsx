@@ -1,0 +1,105 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { api, ApiError, errorMessage, postJson, type ProjectChange, type ReviewDecision } from '../api';
+import ChangeEntry from './ChangeEntry';
+
+type Queue = { changes: ProjectChange[]; history: ProjectChange[] };
+
+function DecisionForm({ change, projectId, onDecided, onSessionExpired }: {
+  change: ProjectChange;
+  projectId: string;
+  onDecided: () => void;
+  onSessionExpired: () => void;
+}) {
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [outcome, setOutcome] = useState<ReviewDecision['decision']>('APPROVED');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !comment.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await postJson('/projects/' + projectId + '/changes/' + change.id + '/decision', { decision: outcome, comment });
+      onDecided();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else if (error instanceof ApiError && error.status === 409) onDecided();
+      else setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="mt-5 border-t border-rule pt-5" onSubmit={submit}>
+      <label className="mb-2 block text-sm font-semibold" htmlFor={'comment-' + change.id}>Review comment</label>
+      <textarea id={'comment-' + change.id} value={comment} onChange={event => setComment(event.target.value)} className="field-input min-h-20 resize-y" placeholder="Record your reason for the decision." required maxLength={2000} disabled={busy} />
+      <fieldset className="mt-3" disabled={busy}>
+        <legend className="mb-2 text-sm font-semibold">Decision</legend>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2"><input type="radio" className="accent-crimson" checked={outcome === 'APPROVED'} onChange={() => setOutcome('APPROVED')} name={'decision-' + change.id} /> Approve</label>
+          <label className="flex items-center gap-2"><input type="radio" className="accent-crimson" checked={outcome === 'REJECTED'} onChange={() => setOutcome('REJECTED')} name={'decision-' + change.id} /> Reject</label>
+        </div>
+      </fieldset>
+      {error && <p role="alert" className="mt-3 text-sm text-crimson-dark">{error}</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button type="submit" className={outcome === 'APPROVED' ? 'button-primary' : 'button-secondary'} disabled={busy || !comment.trim()}>{busy ? 'Recording…' : outcome === 'APPROVED' ? 'Approve change' : 'Reject change'}</button>
+        <p className="text-xs text-muted">This decision is final.</p>
+      </div>
+    </form>
+  );
+}
+
+export default function ReviewPanel({ projectId, onSessionExpired, onDecided }: {
+  projectId: string;
+  onSessionExpired: () => void;
+  onDecided: () => void;
+}) {
+  const [queue, setQueue] = useState<Queue | null>(null);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Queue>('/projects/' + projectId + '/review-queue', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) { setQueue(result); setError(''); } })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiError && error.status === 401) onSessionExpired();
+        else setError(errorMessage(error));
+      });
+    return () => controller.abort();
+  }, [projectId, reload, onSessionExpired]);
+
+  function refresh() {
+    setReload(previous => previous + 1);
+    onDecided();
+  }
+
+  return (
+    <section className="border border-rule bg-paper" aria-labelledby="review-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-5 py-5 sm:px-7">
+        <div>
+          <h2 id="review-heading" className="font-display text-3xl">Pending review</h2>
+          {queue && <p className="mt-1 text-sm text-muted" aria-live="polite">{queue.changes.length} awaiting decision</p>}
+        </div>
+        <button className="button-secondary" onClick={refresh}>Refresh</button>
+      </div>
+      {error && <p role="alert" className="m-5 text-sm text-crimson-dark">{error}</p>}
+      {!queue && !error && <p role="status" className="p-5 text-sm text-muted">Loading review queue…</p>}
+      {queue?.changes.length === 0 && <p className="p-5 text-sm text-muted sm:p-7">No changes awaiting review.</p>}
+      {queue && <ul className="divide-y divide-rule">{queue.changes.map(change => (
+        <ChangeEntry key={change.id} change={change}>
+          <DecisionForm change={change} projectId={projectId} onDecided={refresh} onSessionExpired={onSessionExpired} />
+        </ChangeEntry>
+      ))}</ul>}
+      {queue && <div className="border-t border-rule">
+        <h2 className="px-5 pt-5 font-display text-3xl sm:px-7">Decision history</h2>
+        {queue.history.length === 0 ? <p className="p-5 text-sm text-muted sm:p-7">No decisions recorded.</p> :
+          <ul className="divide-y divide-rule">{queue.history.map(change => <ChangeEntry key={change.id} change={change} />)}</ul>}
+      </div>}
+    </section>
+  );
+}

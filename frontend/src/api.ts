@@ -36,7 +36,15 @@ export type PendingChangeSummary = {
   field: string;
   oldValue: string;
   newValue: string;
-  status: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+};
+
+export type ReviewDecision = {
+  id: string;
+  decision: 'APPROVED' | 'REJECTED';
+  comment: string;
+  createdAt: string;
+  reviewer: { name: string };
 };
 
 export type ComparisonChange = PendingChangeSummary & {
@@ -46,6 +54,19 @@ export type ComparisonChange = PendingChangeSummary & {
   suggestedAction: string;
   impactInferred: boolean;
   impactNote: string | null;
+  reviewDecisions: ReviewDecision[];
+};
+
+export type ProjectChange = ComparisonChange & {
+  comparison: { oldVersion: { versionNumber: number }; newVersion: { versionNumber: number } };
+};
+
+export type DepartmentAlert = {
+  id: string;
+  department: string;
+  message: string;
+  createdAt: string;
+  change: { id: string; field: string; suggestedAction: string; comparison: { project: Pick<Project, 'id' | 'name'> } };
 };
 
 export type Comparison = {

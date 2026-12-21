@@ -7,6 +7,7 @@ import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
 import { DocumentInputError } from './documents/document-text.js';
 import { ComparisonInputError } from './ai/comparisons.js';
+import { ReviewInputError } from './reviews/changes.js';
 
 const app = express();
 
@@ -42,7 +43,7 @@ app.use('/api', (_request, response) => {
 const handleError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) return next(error);
 
-  if (error instanceof DocumentInputError || error instanceof ComparisonInputError) {
+  if (error instanceof DocumentInputError || error instanceof ComparisonInputError || error instanceof ReviewInputError) {
     response.status(error.status).json({ error: error.message });
     return;
   }

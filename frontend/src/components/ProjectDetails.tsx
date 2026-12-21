@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, errorMessage, type DocumentVersionSummary, type PendingChangeSummary, type Project } from '../api';
+import { api, ApiError, errorMessage, type DocumentVersionSummary, type Project } from '../api';
 import DocumentHistory from './DocumentHistory';
 import ComparisonPanel from './ComparisonPanel';
+import ReviewPanel from './ReviewPanel';
+import ApprovedChanges from './ApprovedChanges';
+import DepartmentAlerts from './DepartmentAlerts';
 
 type Props = {
   project: Project;
@@ -10,10 +13,11 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-type Detail = { project: Project; changes?: PendingChangeSummary[] };
+type Detail = { project: Project };
 
 export default function ProjectDetails({ project, permissions, onBack, onSessionExpired }: Props) {
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
   const [versions, setVersions] = useState<DocumentVersionSummary[] | null>(null);
   const canViewDocuments = permissions.includes('view_documents');
@@ -29,13 +33,8 @@ export default function ProjectDetails({ project, permissions, onBack, onSession
 
     async function load() {
       try {
-        const [projectResult, changesResult] = await Promise.all([
-          api<{ project: Project }>(path, options),
-          canReview ? api<{ changes: PendingChangeSummary[] }>(path + '/review-queue', options) : undefined,
-        ]);
-        if (!controller.signal.aborted) {
-          setDetail({ project: projectResult.project, changes: changesResult?.changes });
-        }
+        const result = await api<{ project: Project }>(path, options);
+        if (!controller.signal.aborted) setDetail(result);
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 401) onSessionExpired();
@@ -45,7 +44,7 @@ export default function ProjectDetails({ project, permissions, onBack, onSession
 
     void load();
     return () => controller.abort();
-  }, [project.id, canReview, onSessionExpired]);
+  }, [project.id, onSessionExpired]);
 
   return (
     <section>
@@ -56,18 +55,14 @@ export default function ProjectDetails({ project, permissions, onBack, onSession
       {!detail && !error && <p role="status" className="mt-5 text-sm text-muted">Loading project…</p>}
       {detail && (
         <div className="mt-7 space-y-6">
+          {canReview && <ReviewPanel projectId={project.id} onSessionExpired={onSessionExpired} onDecided={() => setReload(previous => previous + 1)} />}
+          {permissions.includes('view_alerts') && <DepartmentAlerts projectId={project.id} onSessionExpired={onSessionExpired} />}
           {canViewDocuments && <DocumentHistory projectId={project.id} canUpload={canUpload} versions={versions} setVersions={setVersions} onSessionExpired={onSessionExpired} />}
-          {canViewComparisons && <ComparisonPanel projectId={project.id} versions={versions} canCompare={canCompare} onSessionExpired={onSessionExpired} />}
-          {detail.changes && (
-            <section className="border border-rule bg-paper p-5 sm:p-7">
-              <h2 className="font-display text-3xl">Pending review</h2>
-              {detail.changes.length === 0 ? <p className="mt-3 text-sm text-muted">No changes awaiting review.</p> : (
-                <ul className="mt-3 divide-y divide-rule">
-                  {detail.changes.map((change) => <li key={change.id} className="py-2 text-sm">{change.field} · {change.oldValue} to {change.newValue}</li>)}
-                </ul>
-              )}
-            </section>
-          )}
+          {canViewComparisons && (canReview ? <details className="border border-rule bg-paper">
+            <summary className="cursor-pointer px-5 py-5 font-display text-3xl sm:px-7">Comparison history</summary>
+            <ComparisonPanel key={reload} projectId={project.id} versions={versions} canCompare={false} onSessionExpired={onSessionExpired} />
+          </details> : <ComparisonPanel projectId={project.id} versions={versions} canCompare={canCompare} onSessionExpired={onSessionExpired} />)}
+          {permissions.includes('view_approved_changes') && <ApprovedChanges projectId={project.id} reload={reload} onSessionExpired={onSessionExpired} />}
         </div>
       )}
     </section>
