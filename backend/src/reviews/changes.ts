@@ -2,6 +2,7 @@ import type { Department, Prisma, ReviewOutcome } from '@prisma/client';
 import { prisma } from '../db/client.js';
 
 type ProjectScope = { organizationId: string; projectId: string };
+type ReviewScope = { organizationId: string; projectId?: string };
 
 export class ReviewInputError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -19,13 +20,14 @@ const projectChangeSelect = {
   ...changeSelect,
   comparison: {
     select: {
+      project: { select: { id: true, name: true } },
       oldVersion: { select: { versionNumber: true } },
       newVersion: { select: { versionNumber: true } },
     },
   },
 } as const satisfies Prisma.ChangeSelect;
 
-function projectChanges({ organizationId, projectId }: ProjectScope): Prisma.ChangeWhereInput {
+function projectChanges({ organizationId, projectId }: ReviewScope): Prisma.ChangeWhereInput {
   return { organizationId, comparison: { projectId, status: 'COMPLETED' } };
 }
 
@@ -40,6 +42,14 @@ export async function reviewQueue(scope: ProjectScope) {
     history: changes.filter(change => change.status !== 'PENDING')
       .sort((a, b) => (b.reviewDecisions[0]?.createdAt.getTime() ?? 0) - (a.reviewDecisions[0]?.createdAt.getTime() ?? 0)),
   };
+}
+
+export function pendingWorkspaceReviews(organizationId: string) {
+  return prisma.change.findMany({
+    where: { ...projectChanges({ organizationId }), status: 'PENDING' },
+    select: projectChangeSelect,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
 }
 
 export async function decideChange(scope: ProjectScope, reviewerId: string, changeId: string, decision: ReviewOutcome, comment: string) {

@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import { compare, hashSync } from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../db/client.js';
+import { publicDemoAccounts } from '../db/demo-accounts.js';
 import { endSession, publicUserSelect, requireSession, sessionResponse, signedInUser, startSession } from '../auth/session.js';
 
 const router = Router();
@@ -21,6 +22,10 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
   skipSuccessfulRequests: true,
   message: { error: 'Too many sign-in attempts. Please try again later.' },
+});
+
+router.get('/demo-accounts', (_request, response) => {
+  response.json({ accounts: publicDemoAccounts() });
 });
 
 router.post('/login', loginLimiter, async (request, response) => {

@@ -1,5 +1,13 @@
 export type Role = 'DESIGNER' | 'REVIEWER' | 'MARKETING' | 'SALES';
 
+export type DemoAccount = {
+  name: string;
+  organization: string;
+  email: string;
+  role: Role;
+  password: string;
+};
+
 export type Session = {
   user: {
     id: string;
@@ -58,7 +66,7 @@ export type ComparisonChange = PendingChangeSummary & {
 };
 
 export type ProjectChange = ComparisonChange & {
-  comparison: { oldVersion: { versionNumber: number }; newVersion: { versionNumber: number } };
+  comparison: { project: Pick<Project, 'id' | 'name'>; oldVersion: { versionNumber: number }; newVersion: { versionNumber: number } };
 };
 
 export type DepartmentAlert = {

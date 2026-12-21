@@ -143,6 +143,14 @@ describe('AI comparisons', () => {
       request(app).post(decisionPath(id)).set('Cookie', cookie).send({ decision, comment });
 
     const queue = await get('/review-queue', reviewer).expect(200);
+    const workspaceQueue = await request(app).get('/api/projects/review-queue').set('Cookie', reviewer).expect(200);
+    expect(workspaceQueue.body.changes).toEqual(expect.arrayContaining([expect.objectContaining({
+      id: facade.id, comparison: expect.objectContaining({ project: expect.objectContaining({ id: projectId }) }),
+    })]));
+    await request(app).get('/api/projects/review-queue').set('Cookie', marketing).expect(403);
+    await request(app).get('/api/projects/review-queue').set('Cookie', designer).expect(403);
+    const betaQueue = await request(app).get('/api/projects/review-queue').set('Cookie', beta).expect(200);
+    expect(betaQueue.body.changes.some((item: { id: string }) => item.id === facade.id)).toBe(false);
     expect(queue.body.changes).toEqual(expect.arrayContaining([expect.objectContaining({ id: facade.id, oldEvidence: facade.oldEvidence })]));
     const before = await get('/approved-changes', marketing).expect(200);
     const alertsBefore = await get('/alerts', marketing).expect(200);
@@ -194,6 +202,8 @@ describe('AI comparisons', () => {
       [facade.id, 'MARKETING'], [clubhouse.id, 'MARKETING'], [clubhouse.id, 'SALES'], [clubhouse.id, 'DESIGN'], [clubhouse.id, 'REVIEW'],
     ]));
     expect(storedAlerts).toHaveLength(5);
+    const workspaceAfter = await request(app).get('/api/projects/review-queue').set('Cookie', reviewer).expect(200);
+    expect(workspaceAfter.body.changes.some((item: { id: string }) => [facade.id, clubhouse.id, gallery.id].includes(item.id))).toBe(false);
     const history = await get('/review-queue', reviewer).expect(200);
     expect(history.body.changes.some((change: { id: string }) => change.id === gallery.id)).toBe(false);
     expect(history.body.history).toEqual(expect.arrayContaining([

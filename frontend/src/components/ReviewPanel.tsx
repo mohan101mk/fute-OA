@@ -58,8 +58,9 @@ function DecisionForm({ change, projectId, onDecided, onSessionExpired }: {
   );
 }
 
-export default function ReviewPanel({ projectId, onSessionExpired, onDecided }: {
-  projectId: string;
+export default function ReviewPanel({ projectId, onSessionExpired, onDecided, refreshToken = 0 }: {
+  projectId?: string;
+  refreshToken?: number;
   onSessionExpired: () => void;
   onDecided: () => void;
 }) {
@@ -69,7 +70,7 @@ export default function ReviewPanel({ projectId, onSessionExpired, onDecided }: 
 
   useEffect(() => {
     const controller = new AbortController();
-    api<Queue>('/projects/' + projectId + '/review-queue', { signal: controller.signal })
+    api<Queue>(projectId ? '/projects/' + projectId + '/review-queue' : '/projects/review-queue', { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) { setQueue(result); setError(''); } })
       .catch(error => {
         if (controller.signal.aborted) return;
@@ -77,7 +78,7 @@ export default function ReviewPanel({ projectId, onSessionExpired, onDecided }: 
         else setError(errorMessage(error));
       });
     return () => controller.abort();
-  }, [projectId, reload, onSessionExpired]);
+  }, [projectId, reload, refreshToken, onSessionExpired]);
 
   function refresh(change?: ProjectChange) {
     if (change) {
@@ -91,27 +92,45 @@ export default function ReviewPanel({ projectId, onSessionExpired, onDecided }: 
   }
 
   return (
-    <section className="border border-rule bg-paper" aria-labelledby="review-heading">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-5 py-5 sm:px-7">
+    <section className={projectId ? 'border border-rule bg-paper' : 'bg-paper'} aria-labelledby="review-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-5 py-4 sm:px-7">
         <div>
-          <h2 id="review-heading" className="font-display text-3xl">Pending review</h2>
+          <h2 id="review-heading" className={projectId ? 'font-display text-3xl' : 'text-base font-semibold'}>Pending review</h2>
           {queue && <p className="mt-1 text-sm text-muted" aria-live="polite">{queue.changes.length} awaiting decision</p>}
         </div>
-        <button className="button-secondary" onClick={() => refresh()}>Refresh</button>
+        {projectId && <button className="button-secondary" onClick={() => refresh()}>Refresh</button>}
       </div>
       {error && <p role="alert" className="m-5 text-sm text-crimson-dark">{error}</p>}
       {!queue && !error && <p role="status" className="p-5 text-sm text-muted">Loading review queue…</p>}
       {queue?.changes.length === 0 && <p className="p-5 text-sm text-muted sm:p-7">No changes awaiting review.</p>}
       {queue && <ul className="divide-y divide-rule">{queue.changes.map(change => (
-        <ChangeEntry key={change.id} change={change}>
+        projectId ? <ChangeEntry key={change.id} change={change}>
           <DecisionForm change={change} projectId={projectId} onDecided={refresh} onSessionExpired={onSessionExpired} />
-        </ChangeEntry>
+        </ChangeEntry> : <li key={change.id}>
+          <details>
+            <summary className="cursor-pointer px-5 py-4 hover:bg-ivory sm:px-7">
+              <span className="inline-flex w-[calc(100%-1rem)] flex-wrap items-baseline justify-between gap-x-3 gap-y-1 align-middle">
+                <span className="min-w-0">
+                  <span className="block text-xs text-muted">{change.comparison.project.name} · V{change.comparison.oldVersion.versionNumber} to V{change.comparison.newVersion.versionNumber}</span>
+                  <span className="mt-1 block font-semibold">{change.field}</span>
+                  <span className="mt-1 block break-words text-sm text-muted">{change.oldValue} → {change.newValue}</span>
+                </span>
+                <span className="status-label status-pending">Review change</span>
+              </span>
+            </summary>
+            <ul className="border-t border-rule">
+              <ChangeEntry change={change}>
+                <DecisionForm change={change} projectId={change.comparison.project.id} onDecided={refresh} onSessionExpired={onSessionExpired} />
+              </ChangeEntry>
+            </ul>
+          </details>
+        </li>
       ))}</ul>}
-      {queue && <div className="border-t border-rule">
-        <h2 className="px-5 pt-5 font-display text-3xl sm:px-7">Decision history</h2>
-        {queue.history.length === 0 ? <p className="p-5 text-sm text-muted sm:p-7">No decisions recorded.</p> :
-          <ul className="divide-y divide-rule">{queue.history.map(change => <ChangeEntry key={change.id} change={change} />)}</ul>}
-      </div>}
+      {projectId && queue && <details className="border-t border-rule">
+        <summary className="cursor-pointer px-5 py-5 font-display text-3xl sm:px-7">Decision history <span className="ml-2 font-sans text-sm text-muted">({queue.history.length})</span></summary>
+        {queue.history.length === 0 ? <p className="px-5 pb-5 text-sm text-muted sm:px-7">No decisions recorded.</p> :
+          <ul className="divide-y divide-rule border-t border-rule">{queue.history.map(change => <ChangeEntry key={change.id} change={change} />)}</ul>}
+      </details>}
     </section>
   );
 }

@@ -11,6 +11,8 @@ const credentials = {
   reviewer: { organization: 'alpha', email: 'reviewer@alpha.example', key: 'SEED_ALPHA_REVIEWER_PASSWORD', role: 'REVIEWER', project: 'Cedar Heights' },
   marketing: { organization: 'alpha', email: 'marketing@alpha.example', key: 'SEED_ALPHA_MARKETING_PASSWORD', role: 'MARKETING', project: 'Cedar Heights' },
   beta: { organization: 'beta', email: 'reviewer@beta.example', key: 'SEED_BETA_REVIEWER_PASSWORD', role: 'REVIEWER', project: 'Maple Court' },
+  betaDesigner: { organization: 'beta', email: 'designer@beta.example', key: 'SEED_BETA_DESIGNER_PASSWORD', role: 'DESIGNER', project: 'Maple Court' },
+  betaMarketing: { organization: 'beta', email: 'marketing@beta.example', key: 'SEED_BETA_MARKETING_PASSWORD', role: 'MARKETING', project: 'Maple Court' },
 } as const;
 
 type Account = keyof typeof credentials;
@@ -74,6 +76,25 @@ describe('Authentication', () => {
   it('requires authentication on the projects and current-session endpoints', async () => {
     await request(app).get('/api/projects').expect(401);
     await request(app).get('/api/auth/me').expect(401);
+  });
+
+  it('exposes only configured demo accounts when the public demo selector is enabled', async () => {
+    vi.stubEnv('DEMO_CREDENTIALS_ENABLED', 'false');
+    try {
+      const disabled = await request(app).get('/api/auth/demo-accounts').expect(200);
+      expect(disabled.body.accounts).toHaveLength(0);
+      vi.stubEnv('DEMO_CREDENTIALS_ENABLED', 'true');
+      const enabled = await request(app).get('/api/auth/demo-accounts').expect(200);
+      expect(enabled.headers['cache-control']).toBe('no-store');
+      expect(enabled.body.accounts).toHaveLength(6);
+      for (const account of Object.keys(credentials) as Account[]) {
+        const expected = loginBody(account);
+        expect(enabled.body.accounts.some((demo: { organization: string; email: string; password: string }) => demo.organization === expected.organization && demo.email === expected.email && demo.password === expected.password)).toBe(true);
+      }
+      expect(Object.keys(enabled.body.accounts[0]).sort()).toEqual(['email', 'name', 'organization', 'password', 'role']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('rejects the wrong organisation, wrong password and malformed credentials', async () => {

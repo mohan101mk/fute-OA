@@ -4,13 +4,13 @@ An AI-assisted project change review application for fictional real-estate organ
 
 - Live demo: [Project Change Desk](https://project-change-desk-y02z.onrender.com/)
 - Source repository: [mohan101mk/fute-OA](https://github.com/mohan101mk/fute-OA)
-- Access: use the four seeded cloud accounts. Credentials are shared separately.
+- Access: choose one of six seeded synthetic demo accounts on the sign-in screen. The public demo selector can be disabled with `DEMO_CREDENTIALS_ENABLED=false`.
 
 ## Development setup
 
 Requires Node.js 22.12 or later, npm and Docker with Docker Compose for the local PostgreSQL database.
 
-Copy `backend/.env.example` to `backend/.env`. Generate a local database password (for example, `openssl rand -hex 24`), use it in both `POSTGRES_PASSWORD` and `DATABASE_URL`, and set four distinct seed account passwords of at least 12 characters. The environment file is ignored by Git.
+Copy `backend/.env.example` to `backend/.env`. Generate a local database password (for example, `openssl rand -hex 24`), use it in both `POSTGRES_PASSWORD` and `DATABASE_URL`, and set six distinct seed account passwords of at least 12 characters. The environment file is ignored by Git.
 
 ```sh
 npm ci
@@ -37,20 +37,22 @@ Prisma defines the relational schema in `backend/prisma/schema.prisma`. Committe
 
 Use `npm run db:migrate:dev -- --name <migration-name>` when developing schema changes, `npm run db:migrate` to apply committed migrations, and `npm run db:down` to stop the local container while preserving its data.
 
-The seed command creates or updates the four fictional accounts and their two organisations and projects. Re-running the command updates test-account passwords to the configured seed values without duplicating records.
+The seed command creates or updates the six fictional accounts and their two organisations and projects. Re-running the command updates test-account passwords to the configured seed values without duplicating records.
 
 | Organisation | Email | Role | Password environment variable |
 | --- | --- | --- | --- |
 | Alpha | designer@alpha.example | Designer | `SEED_ALPHA_DESIGNER_PASSWORD` |
 | Alpha | reviewer@alpha.example | Reviewer | `SEED_ALPHA_REVIEWER_PASSWORD` |
 | Alpha | marketing@alpha.example | Marketing | `SEED_ALPHA_MARKETING_PASSWORD` |
+| Beta | designer@beta.example | Designer | `SEED_BETA_DESIGNER_PASSWORD` |
 | Beta | reviewer@beta.example | Reviewer | `SEED_BETA_REVIEWER_PASSWORD` |
+| Beta | marketing@beta.example | Marketing | `SEED_BETA_MARKETING_PASSWORD` |
 
 The exact sample TXT documents are in `samples/`. The equivalent `alpha-cedar-heights-v2.pdf` is an additional text-based PDF fixture for testing mixed-format uploads.
 
 ## Authentication and access control
 
-Sign in using the organisation slug (`alpha` or `beta`), an account email from the table above, and the corresponding local password. The application creates an eight-hour session, storing a hash of the random session token in PostgreSQL and sending the token in an HttpOnly, SameSite cookie. Signing out revokes the session. In production, the cookie is marked Secure and the application must be served over HTTPS.
+For the assessment demo, the sign-in selector fills the chosen organisation, email and password. It is opt-in and serves only the explicitly configured synthetic seed accounts, never the database URL or AI API key. All account operations still require the usual server-validated session and role permissions. Sign in manually using the organisation slug (`alpha` or `beta`), an account email from the table above, and the corresponding local password. The application creates an eight-hour session, storing a hash of the random session token in PostgreSQL and sending the token in an HttpOnly, SameSite cookie. Signing out revokes the session. In production, the cookie is marked Secure and the application must be served over HTTPS.
 
 `APP_ORIGIN` in `backend/.env` identifies the application's trusted origin (defaults to `http://127.0.0.1:5173`). Local development also accepts `http://localhost:5173` when using the default local origin; production requires the configured deployed HTTPS origin.
 
@@ -76,7 +78,7 @@ The regular integration suite mocks the AI transport so it can run without API k
 
 ## Review, approval and alerts
 
-Sign in as Alpha Reviewer and open Cedar Heights. The pending queue includes the original and revised values, evidence, version pair and inferred department impacts. Select approve or reject, enter a review comment, and record the decision. Decision history identifies the reviewer, outcome, comment and timestamp. A final decision cannot be changed.
+Sign in as Alpha Reviewer. The workspace Department alerts section includes pending reviews for all projects in the organisation; expand one to review and record a decision without opening the project. The project-specific queue is also available in Cedar Heights. The pending queue includes the original and revised values, evidence, version pair and inferred department impacts. Select approve or reject, enter a review comment, and record the decision. Decision history identifies the reviewer, outcome, comment and timestamp. A final decision cannot be changed.
 
 Approval publishes the change to the approved feed and creates one in-app alert per affected department. The status, decision and alerts are written in a single PostgreSQL transaction. Rejection records the decision without publishing the change or creating alerts. Concurrent decisions are rejected with HTTP 409 after the first succeeds.
 
@@ -139,7 +141,7 @@ erDiagram
 The repository includes [render.yaml](render.yaml) for a single Render Free Node web service in Singapore. Use a separate Neon Free PostgreSQL 16 database in AWS Singapore and a direct TLS connection string. This keeps development data on the local Docker database and the cloud assessment environment independent.
 
 1. Create a dedicated Neon project on its Free plan. Copy the direct database connection string with TLS enabled (disable the pooler in the connection dialog). Use `DATABASE_URL` only as a server-side secret.
-2. Connect this Git repository to Render and create a Blueprint using `render.yaml`. Select the Free compute plan. Supply `DATABASE_URL` and the agreed restricted `GROQ_API_KEY` in Render's environment configuration. Render creates four independent seed passwords.
+2. Connect this Git repository to Render and create a Blueprint using `render.yaml`. Select the Free compute plan. Supply `DATABASE_URL` and the agreed restricted `GROQ_API_KEY` in Render's environment configuration. Render creates six independent seed passwords. The Blueprint enables the public demo selector because the cloud assessment uses synthetic data.
 3. Render installs dependencies, generates Prisma Client and builds React and Express. Its startup command applies committed migrations and seeds the fictional organisations and test accounts, then starts the Node server. Seed and migration commands are repeatable against the dedicated demo database.
 4. Verify the public HTTPS URL, `/api/health` and `/api/health/db`. Sign in using the cloud seed passwords obtained directly from Render's environment settings. Share them securely for the assessment.
 5. To switch to direct OpenAI, configure `AI_PROVIDER=openai`, `OPENAI_API_KEY` and a supported structured-output model in the server environment. Redeploy and verify the same synthetic comparison. Keep provider settings aligned with the Blueprint when syncing.
@@ -174,13 +176,13 @@ The Render and Neon Free plans have no monthly charge within their limits. Rende
 - Direct OpenAI live verification requires an approved OpenAI API key. The provider adapter is covered by mocked transport tests. A live Groq comparison using the exact synthetic samples was verified locally.
 - The free deployment plans are appropriate for a temporary assessment and have cold starts and resource limits.
 
-Estimated development time reported by the candidate: approximately **4 hours**. AI assistance from Codex was used for architecture planning, implementation, debugging, test creation, verification and documentation. The project uses React, Tailwind CSS, Express, Prisma, PostgreSQL, bcryptjs, Multer, PDF.js, Zod, the OpenAI Node SDK, Vitest, Supertest and Fontsource fonts. Dependency licences are available in the corresponding packages. The candidate is responsible for understanding and demonstrating the submission.
+Estimated development time reported by the candidate: approximately **4 hours**. AI assistance from Codex was used for architecture planning, implementation, debugging, test creation, verification and documentation. The project uses React, Tailwind CSS, Express, Prisma, PostgreSQL, bcryptjs, Multer, PDF.js, Zod, the OpenAI Node SDK, Vitest, Supertest and Fontsource fonts. Dependency licences are available in the corresponding packages. The candidate is responsible for understanding and demonstrating the submission. The FUTÉ logo is sourced from the [official company website](https://futeservices.com/logo.png) for this assessment.
 
 ## Project status
 
-The application is deployed to Render Free with PostgreSQL 16 on Neon Free. The local suite passed all 28 tests, TypeScript checks and the production build. Cloud verification on 21 December 2026 confirmed:
+The application is deployed to Render Free with PostgreSQL 16 on Neon Free. The local suite passed all 31 tests, TypeScript checks and the production build. Cloud verification on 21 December 2026 confirmed:
 
-- Both health endpoints returned HTTP 200, both committed migrations applied, and all four seed accounts signed in with Secure, HttpOnly, SameSite cookies.
+- Both health endpoints returned HTTP 200, both committed migrations applied, and all four original seed accounts signed in with Secure, HttpOnly, SameSite cookies.
 - The exact Cedar Heights V1 TXT and equivalent V2 PDF uploaded as separate versions; downloaded originals matched the input bytes. An unsupported extension returned HTTP 415.
 - A live Groq GPT-OSS 120B comparison returned exactly the expected facade, clubhouse area and gallery opening changes with source evidence. Reported usage was 768 input and 1,219 output tokens (approximately $0.00112 at the published rates). Resubmitting the same version pair reused the comparison.
 - Reviewer approval and rejection recorded comments and timestamps. Marketing received the approved facade alert, and the Design alert was also available to the Designer. Pending and rejected changes were absent from the approved feed.
@@ -189,4 +191,4 @@ The application is deployed to Render Free with PostgreSQL 16 on Neon Free. The 
 
 The deployed Cedar Heights project retains this synthetic demonstration data: the facade is approved, the gallery date is rejected, and the clubhouse area is pending. The reviewer can approve the remaining change, or the designer can upload a fresh pair of sample briefs and run another comparison for a new walkthrough. Beta remains a separate project.
 
-Direct OpenAI live verification is pending an approved OpenAI API key. The repository contains the complete source, schema migrations, synthetic fixtures, tests and deployment configuration. The candidate should share the cloud demo URL, GitHub link, and the four cloud account details securely with the assessment team.
+Direct OpenAI live verification is pending an approved OpenAI API key. The repository contains the complete source, schema migrations, synthetic fixtures, tests and deployment configuration. The candidate should share the cloud demo URL and GitHub link with the assessment team.

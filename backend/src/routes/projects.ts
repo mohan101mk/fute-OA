@@ -6,7 +6,7 @@ import { requirePermission, requireSession, signedInUser } from '../auth/session
 import { MAX_DOCUMENT_BYTES } from '../documents/document-text.js';
 import { downloadDocumentVersion, listDocumentVersions, uploadDocumentVersion, viewDocumentVersion } from '../documents/document-versions.js';
 import { getComparison, listComparisons, retryComparison, startComparison } from '../ai/comparisons.js';
-import { approvedChanges, decideChange, departmentAlerts, reviewQueue } from '../reviews/changes.js';
+import { approvedChanges, decideChange, departmentAlerts, pendingWorkspaceReviews, reviewQueue } from '../reviews/changes.js';
 
 const router = Router();
 router.use(requireSession);
@@ -22,6 +22,11 @@ router.get('/', async (request, response) => {
     orderBy: { name: 'asc' },
   });
   response.json({ projects });
+});
+
+router.get('/review-queue', requirePermission('review_changes'), async (request, response) => {
+  const { organizationId } = signedInUser(request);
+  response.json({ changes: await pendingWorkspaceReviews(organizationId), history: [] });
 });
 
 router.get('/alerts', requirePermission('view_alerts'), async (request, response) => {

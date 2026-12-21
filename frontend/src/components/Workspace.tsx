@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, errorMessage, type Project, type Session } from '../api';
 import ProjectDetails from './ProjectDetails';
 import DepartmentAlerts from './DepartmentAlerts';
+import Brand from './Brand';
 
 type Props = { session: Session; onSignOut: () => void };
 
@@ -41,9 +42,7 @@ export default function Workspace({ session, onSignOut }: Props) {
     <div className="min-h-screen bg-ivory text-ink">
       <header className="border-b border-rule bg-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <div>
-            <p className="font-semibold tracking-tight text-crimson">Project Change Desk</p><p className="text-xs text-muted">{user.organization.name} workspace</p>
-          </div>
+          <Brand subtitle={user.organization.name + ' workspace'} />
           <div className="flex items-center gap-4">
             <div className="text-right"><p className="text-sm font-medium">{user.name}</p><p className="text-xs text-muted">{roleLabel}</p></div>
             <button onClick={signOut} disabled={signingOut} className="button-secondary">{signingOut ? 'Signing out…' : 'Sign out'}</button>
@@ -60,7 +59,7 @@ export default function Workspace({ session, onSignOut }: Props) {
             <p className="mt-2 text-muted">{user.organization.name}'s real-estate projects</p>
             {projects === null && !error && <p role="status" className="mt-8 text-sm text-muted">Loading projects…</p>}
             {projects?.length === 0 && <p className="mt-8 border border-rule bg-paper p-5 text-sm text-muted">No projects in this workspace.</p>}
-            {permissions.includes('view_alerts') && <div className="mt-7"><DepartmentAlerts onSessionExpired={onSignOut} onOpenProject={projects ? id => setSelected(projects.find(project => project.id === id) ?? null) : undefined} /></div>}
+            {permissions.includes('view_alerts') && <div className="mt-7"><DepartmentAlerts canReview={permissions.includes('review_changes')} onSessionExpired={onSignOut} onOpenProject={projects ? id => setSelected(projects.find(project => project.id === id) ?? null) : undefined} /></div>}
             <div className="mt-7 divide-y divide-rule border-y border-rule bg-paper">
               {projects?.map((project) => (
                 <button key={project.id} onClick={() => setSelected(project)} className="group flex w-full flex-wrap items-center justify-between gap-4 p-5 text-left hover:bg-ivory sm:p-6">

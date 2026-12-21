@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
 import type { ComparisonChange, ProjectChange } from '../api';
 
-function changeStatus(status: string) {
-  if (status === 'PENDING') return 'Pending review';
-  if (status === 'APPROVED') return 'Approved';
-  return 'Rejected';
-}
+const statusStyles = {
+  PENDING: { label: 'Pending review', badge: 'status-pending', value: 'value-pending' },
+  APPROVED: { label: 'Approved', badge: 'status-approved', value: 'value-approved' },
+  REJECTED: { label: 'Rejected', badge: 'status-rejected', value: 'value-rejected' },
+} as const;
 
 export default function ChangeEntry({ change, children }: { change: ComparisonChange | ProjectChange; children?: ReactNode }) {
+  const style = statusStyles[change.status];
+  const revisedIsCurrent = change.status === 'APPROVED';
   return (
     <li className="px-5 py-6 sm:px-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -15,18 +17,24 @@ export default function ChangeEntry({ change, children }: { change: ComparisonCh
           <h3 className="font-display text-3xl">{change.field}</h3>
           {'comparison' in change && <p className="mt-1 text-xs text-muted">Version {change.comparison.oldVersion.versionNumber} to {change.comparison.newVersion.versionNumber}</p>}
         </div>
-        <span className="text-xs font-semibold text-crimson">{changeStatus(change.status)}</span>
+        <span className={'status-label ' + style.badge}>{style.label}</span>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="border border-rule bg-ivory p-4">
-          <p className="text-xs font-medium text-muted">Original value</p>
+        <div className={'border p-4 ' + (revisedIsCurrent ? 'border-rule bg-paper' : style.value)}>
+          <div className="flex flex-wrap items-baseline justify-between gap-1">
+            <p className="text-xs font-semibold">Original value</p>
+            {!revisedIsCurrent && <span className="text-xs font-semibold">Current</span>}
+          </div>
           <p className="mt-1 break-words text-lg font-semibold">{change.oldValue}</p>
-          <blockquote className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">{change.oldEvidence}</blockquote>
+          <blockquote className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed opacity-90">{change.oldEvidence}</blockquote>
         </div>
-        <div className="border border-rule bg-paper p-4">
-          <p className="text-xs font-medium text-muted">Revised value</p>
+        <div className={'border p-4 ' + (revisedIsCurrent ? style.value : 'border-rule bg-paper')}>
+          <div className="flex flex-wrap items-baseline justify-between gap-1">
+            <p className="text-xs font-semibold">Revised value</p>
+            {revisedIsCurrent && <span className="text-xs font-semibold">Current</span>}
+          </div>
           <p className="mt-1 break-words text-lg font-semibold">{change.newValue}</p>
-          <blockquote className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">{change.newEvidence}</blockquote>
+          <blockquote className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed opacity-90">{change.newEvidence}</blockquote>
         </div>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_2fr]">
@@ -47,7 +55,7 @@ export default function ChangeEntry({ change, children }: { change: ComparisonCh
       {!change.impactInferred && change.impactNote && <p className="mt-3 text-sm text-muted">{change.impactNote}</p>}
       {change.reviewDecisions.map(decision => (
         <div key={decision.id} className="mt-4 border-t border-rule pt-4 text-sm">
-          <p className="font-semibold">{changeStatus(decision.decision)} by {decision.reviewer.name}</p>
+          <p className="font-semibold"><span className={'status-label ' + statusStyles[decision.decision].badge}>{statusStyles[decision.decision].label}</span> <span className="ml-1">by {decision.reviewer.name}</span></p>
           <p className="mt-1 text-xs text-muted"><time dateTime={decision.createdAt}>{new Date(decision.createdAt).toLocaleString()}</time></p>
           <p className="mt-2 whitespace-pre-wrap break-words">{decision.comment}</p>
         </div>

@@ -22,6 +22,12 @@ services:
         generateValue: true
       - key: SEED_BETA_REVIEWER_PASSWORD
         generateValue: true
+      - key: SEED_BETA_DESIGNER_PASSWORD
+        generateValue: true
+      - key: SEED_BETA_MARKETING_PASSWORD
+        generateValue: true
+      - key: DEMO_CREDENTIALS_ENABLED
+        value: "true"
       - key: AI_PROVIDER
         value: groq
       - key: GROQ_API_KEY

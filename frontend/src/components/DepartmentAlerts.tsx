@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, errorMessage, type DepartmentAlert } from '../api';
+import ReviewPanel from './ReviewPanel';
 
-export default function DepartmentAlerts({ projectId, onOpenProject, onSessionExpired }: {
+export default function DepartmentAlerts({ projectId, canReview = false, onOpenProject, onSessionExpired }: {
   projectId?: string;
+  canReview?: boolean;
   onOpenProject?: (id: string) => void;
   onSessionExpired: () => void;
 }) {
@@ -29,9 +31,10 @@ export default function DepartmentAlerts({ projectId, onOpenProject, onSessionEx
         <h2 id="alerts-heading" className="font-display text-3xl">Department alerts</h2>
         <button className="button-secondary" onClick={() => setReload(previous => previous + 1)}>Refresh</button>
       </div>
+      {canReview && <div className="border-b border-rule"><ReviewPanel refreshToken={reload} onSessionExpired={onSessionExpired} onDecided={() => setReload(previous => previous + 1)} /></div>}
       {error && <p role="alert" className="p-5 text-sm text-crimson-dark">{error}</p>}
       {!alerts && !error && <p role="status" className="p-5 text-sm text-muted">Loading alerts…</p>}
-      {alerts?.length === 0 && <p className="p-5 text-sm text-muted sm:p-7">No alerts for your department yet.</p>}
+      {alerts?.length === 0 && <p className="p-5 text-sm text-muted sm:p-7">No approved-change alerts for your department yet.</p>}
       {alerts && <ul className="divide-y divide-rule">{alerts.map(alert => {
         const project = alert.change.comparison.project;
         return <li key={alert.id} className="px-5 py-5 sm:px-7">

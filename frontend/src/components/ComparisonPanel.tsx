@@ -135,7 +135,6 @@ export default function ComparisonPanel({ projectId, versions, canCompare, onSes
               <div>
                 <h3 className="font-display text-3xl">Version {selected.oldVersion.versionNumber} to {selected.newVersion.versionNumber}</h3>
                 {selected.provider && selected.model && <p className="mt-1 break-all text-xs text-muted">{selected.provider === 'GROQ' ? 'Groq' : 'OpenAI'} · {selected.model}</p>}
-                {selected.inputTokens !== null && selected.outputTokens !== null && <p className="mt-1 text-xs text-muted">{selected.inputTokens.toLocaleString()} input tokens · {selected.outputTokens.toLocaleString()} output tokens</p>}
               </div>
               <p className="text-sm font-semibold text-crimson">{selected.status === 'COMPLETED' ? selected.changes.length + (selected.changes.length === 1 ? ' change detected' : ' changes detected') : statusLabel[selected.status]}</p>
             </div>

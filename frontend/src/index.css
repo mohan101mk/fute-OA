@@ -31,3 +31,24 @@
     @apply w-full rounded-md border border-rule bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-crimson focus:ring-2 focus:ring-crimson/15;
   }
 }
+
+@layer components {
+  .status-label {
+    @apply inline-flex items-center rounded-sm border px-2 py-1 text-xs font-semibold;
+  }
+  .status-approved, .value-approved {
+    color: #24533c;
+    background-color: #e9f2e9;
+    border-color: #abc8b3;
+  }
+  .status-rejected, .value-rejected {
+    color: #842b3a;
+    background-color: #f7e9e9;
+    border-color: #dbb9bf;
+  }
+  .status-pending, .value-pending {
+    color: #775018;
+    background-color: #f8f0d9;
+    border-color: #dfca8f;
+  }
+}
