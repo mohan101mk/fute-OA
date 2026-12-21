@@ -1,0 +1,69 @@
+export type Role = 'DESIGNER' | 'REVIEWER' | 'MARKETING' | 'SALES';
+
+export type Session = {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: Role;
+    department: string;
+    organizationId: string;
+    organization: { id: string; name: string; slug: string };
+  };
+  permissions: string[];
+};
+
+export type Project = {
+  id: string;
+  name: string;
+  description: string | null;
+  createdAt: string;
+};
+
+export type DocumentVersionSummary = {
+  id: string;
+  versionNumber: number;
+  fileName: string;
+  createdAt: string;
+  uploadedBy: { name: string };
+};
+
+export type PendingChangeSummary = {
+  id: string;
+  field: string;
+  oldValue: string;
+  newValue: string;
+  status: string;
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch('/api' + path, { ...options, credentials: 'same-origin' });
+  if (response.status === 204) return undefined as T;
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(response.status, data?.error ?? 'Unable to connect to Project Change Desk.');
+  }
+  return data as T;
+}
+
+export function postJson<T>(path: string, body: unknown) {
+  return api<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : 'Unable to connect. Please try again.';
+}

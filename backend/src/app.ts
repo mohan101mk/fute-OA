@@ -1,10 +1,20 @@
-import express from 'express';
+import express, { type ErrorRequestHandler } from 'express';
+import cookieParser from 'cookie-parser';
 import { prisma } from './db/client.js';
+import { requireTrustedOrigin } from './auth/trusted-origin.js';
+import authRoutes from './routes/auth.js';
+import projectRoutes from './routes/projects.js';
 
 const app = express();
 
 app.disable('x-powered-by');
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
+app.use(cookieParser());
+app.use('/api', (_request, response, next) => {
+  response.setHeader('Cache-Control', 'no-store');
+  next();
+});
+app.use('/api', requireTrustedOrigin);
 
 app.get('/api/health', (_request, response) => {
   response.json({ status: 'ok', service: 'project-change-desk' });
@@ -18,5 +28,29 @@ app.get('/api/health/db', async (_request, response) => {
     response.status(503).json({ status: 'unavailable', database: 'postgresql' });
   }
 });
+
+app.use('/api/auth', authRoutes);
+app.use('/api/projects', projectRoutes);
+
+app.use('/api', (_request, response) => {
+  response.status(404).json({ error: 'Endpoint not found.' });
+});
+
+const handleError: ErrorRequestHandler = (error, _request, response, next) => {
+  if (response.headersSent) return next(error);
+
+  if (error.type === 'entity.parse.failed') {
+    response.status(400).json({ error: 'Invalid JSON request.' });
+    return;
+  }
+  if (error.type === 'entity.too.large') {
+    response.status(413).json({ error: 'Request is too large.' });
+    return;
+  }
+
+  console.error('API request failed:', error instanceof Error ? error.name : 'Unknown error');
+  response.status(500).json({ error: 'Something went wrong. Please try again.' });
+};
+app.use(handleError);
 
 export default app;

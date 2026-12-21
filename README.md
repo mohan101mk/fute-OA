@@ -29,7 +29,7 @@ The default frontend proxy works with the default backend port. To override it, 
 
 ## Database
 
-Prisma defines the relational schema in `backend/prisma/schema.prisma`. Committed SQL migrations live in `backend/prisma/migrations`. The schema uses composite foreign keys to prevent records in different organisations from being linked. API-level tenant and role checks are implemented during the authentication phase.
+Prisma defines the relational schema in `backend/prisma/schema.prisma`. Committed SQL migrations live in `backend/prisma/migrations`. The schema uses composite foreign keys to prevent records in different organisations from being linked. API requests are scoped to the authenticated user's organisation and checked against their role permissions.
 
 Use `npm run db:migrate:dev -- --name <migration-name>` when developing schema changes, `npm run db:migrate` to apply committed migrations, and `npm run db:down` to stop the local container while preserving its data.
 
@@ -44,18 +44,29 @@ The seed command creates or updates the four fictional accounts and their two or
 
 The exact sample TXT documents are in `samples/` and are ready for the document-upload phase.
 
+## Authentication and access control
+
+Sign in using the organisation slug (`alpha` or `beta`), an account email from the table above, and the corresponding local password. The application creates an eight-hour session, storing a hash of the random session token in PostgreSQL and sending the token in an HttpOnly, SameSite cookie. Signing out revokes the session. In production, the cookie is marked Secure and the application must be served over HTTPS.
+
+`APP_ORIGIN` in `backend/.env` identifies the application's trusted origin (defaults to `http://127.0.0.1:5173`). Set it to the deployed HTTPS origin for production.
+
+Backend project requests derive the organisation and role from the session. An unknown or cross-organisation project ID returns 404. A user who belongs to the project organisation but lacks a required permission receives 403. The frontend uses the account's permissions to display the relevant project panels.
+
 ## Verify
 
 ```sh
 npm run typecheck
 npm run build
 npm run db:status
+npm test
 curl http://127.0.0.1:5173/api/health
 curl http://127.0.0.1:5173/api/health/db
 ```
 
 The backend build can also be run using `npm run start --workspace backend`.
 
+The integration tests require the local database to be running, migrated and seeded. They exercise the actual Express routes and PostgreSQL sessions and clean up the sessions created by the tests.
+
 ## Project status
 
-Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Authentication, document workflows, AI providers and deployment are planned for subsequent phases.
+Phase 1 establishes the React and Express applications and a health check. Phase 2 adds the PostgreSQL schema, migrations, seed data and database connectivity. Phase 3 adds authentication, organisation-scoped project access and role-based permissions. Document uploads, AI comparisons, approval decisions, alerts and cloud deployment follow in later phases.

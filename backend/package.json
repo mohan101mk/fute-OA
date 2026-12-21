@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
@@ -17,14 +18,21 @@
   "dependencies": {
     "@prisma/client": "6.19.0",
     "bcryptjs": "3.0.3",
+    "cookie-parser": "1.4.7",
     "dotenv": "17.4.2",
-    "express": "5.2.1"
+    "express": "5.2.1",
+    "express-rate-limit": "8.5.2",
+    "zod": "4.3.6"
   },
   "devDependencies": {
+    "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",
     "@types/node": "24.12.4",
+    "@types/supertest": "6.0.3",
     "prisma": "6.19.0",
+    "supertest": "7.1.4",
     "tsx": "4.22.3",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
   }
 }
